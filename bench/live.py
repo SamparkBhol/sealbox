@@ -20,8 +20,9 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("slug")
     p.add_argument("--url", default=os.environ.get("SEALBOX_URL", "https://sealbox.sampark-bhol.workers.dev"))
-    p.add_argument("--pool", type=int, default=24000)
-    p.add_argument("--steps", type=int, default=20)
+    p.add_argument("--pool", type=int, default=30000)
+    p.add_argument("--steps", type=int, default=40)
+    p.add_argument("--horizon", type=int, default=10)
     p.add_argument("--seed", type=int, default=7)
     p.add_argument("--save", type=Path, required=True)
     args = p.parse_args()
@@ -36,9 +37,9 @@ def main() -> None:
         kind="labels",
         isPublic=True,
         alpha=0.05,
-        horizon=args.steps,
+        horizon=args.horizon,
         batch=128,
-        cap=2048,
+        cap=4096,
         labelMetric={"type": "accuracy"},
     )
     owner.token = created["ownerToken"]
@@ -59,11 +60,15 @@ def main() -> None:
     incumbent = Config()
     ref.baseline(incumbent.label(), preds(incumbent))
     rng = random.Random(args.seed)
+    committed = 0
     for step in range(args.steps):
         cand = propose(rng, incumbent)
         claim = val(cand) - val(incumbent)
         if claim <= 0:
             continue
+        if committed == args.horizon or ref.client.summary(args.slug)["pool"]["unspent"] < 4096:
+            break
+        committed += 1
         verdict = ref.judge(cand.label(), preds(cand), claim=round(claim, 4))
         real = truth(cand) - truth(incumbent)
         print(f"{step:>2} {verdict.status:<7} claim {claim:+.4f} measured {verdict.effect:+.4f} real {real:+.4f} labels {verdict.samples}", flush=True)
