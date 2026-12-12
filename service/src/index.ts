@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { Env } from "./env";
 import { Fault } from "./http/fault";
+import { media } from "./http/media";
 import { accessLog, apiHeaders, errorResponse, requestId, type AppEnv } from "./http/middleware";
 import { auth } from "./routes/auth";
 import { connect } from "./routes/connect";
@@ -38,6 +39,7 @@ app.route("/v1", auth);
 app.route("/v1", work);
 app.route("/v1", connect);
 app.route("/mcp", mcp);
+app.get("/media/*", media);
 
 app.notFound((c) => {
   if (c.req.path.startsWith("/v1") || c.req.path.startsWith("/mcp")) throw new Fault(404, "not_found", "No such route.");
