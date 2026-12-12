@@ -75,7 +75,7 @@ def check_decisions(entries: list[dict], report: Report) -> None:
         elif e["kind"] == "candidate.kept":
             index = body["index"]
             ev = evidence.get(index, Evidence())
-            if ev.e_value < body["threshold"]:
+            if ev.e_value < body["threshold"] or ev.interval(alpha)[0] <= 0:
                 report.decision_mismatches.append(f"candidate {index} was kept without enough evidence")
             kept.add(index)
 

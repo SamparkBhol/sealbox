@@ -260,8 +260,9 @@ export class Vault extends DurableObject<Env> {
     const e = eValue(state);
     const priorKeeps = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM candidates WHERE status = 'kept' AND idx > 0 AND idx < ?`, row.idx).one().n;
     const threshold = londThreshold(cfg.alpha, row.idx, cfg.horizon, priorKeeps);
+    const interval = confidenceSequence(state, cfg.alpha);
     let status: CandidateStatus = "open";
-    if (e >= threshold) status = "kept";
+    if (e >= threshold && interval.low > 0) status = "kept";
     else if (state.n >= cfg.cap) status = "dropped";
     const now = new Date().toISOString();
     this.sql.exec(
@@ -272,7 +273,6 @@ export class Vault extends DurableObject<Env> {
       status === "open" ? null : now,
       row.idx,
     );
-    const interval = confidenceSequence(state, cfg.alpha);
     await this.append("evidence.updated", {
       index: row.idx,
       revealed,
