@@ -4,7 +4,9 @@ Sealbox decides whether a change should ship. A new prompt, a model, a training 
 
 You give it the evidence your team already has. It keeps checking as the evidence arrives and answers ship, do not ship or not proven as soon as the evidence is strong enough. It never answers on a lucky streak, and anyone can check a verdict without trusting the server.
 
-Live at https://sealbox.sampark-bhol.workers.dev, with a two minute walkthrough on the home page.
+Live at https://sealbox.sampark-bhol.workers.dev, with a narrated two minute walkthrough on the home page.
+
+[![Watch a support team take one change from a Jira issue to a signed verdict](web/public/media/walkthrough.jpg)](https://sealbox.sampark-bhol.workers.dev/#watch)
 
 ## Four kinds of evidence
 
