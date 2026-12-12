@@ -92,3 +92,13 @@ def test_online_ebh_is_a_superset_of_lond():
 
 def test_threshold_is_infinite_past_the_horizon():
     assert math.isinf(lond_threshold(0.05, 101, 100, 0))
+
+
+def test_reused_labels_are_reported():
+    from sealbox.verify import Report, check_draws
+
+    report = Report()
+    check_draws([{"kind": "labels.drawn", "body": {"items": [1, 2, 3]}}, {"kind": "labels.drawn", "body": {"items": [4, 2]}}], report)
+    assert report.labels_drawn == 4
+    assert report.reused_labels == [2]
+    assert not report.ok

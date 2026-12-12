@@ -22,10 +22,12 @@ class Report:
     decision_mismatches: list[str] = field(default_factory=list)
     anchors_checked: int = 0
     anchor_failures: list[str] = field(default_factory=list)
+    labels_drawn: int = 0
+    reused_labels: list[int] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
-        return self.chain_ok and not self.decision_mismatches and not self.anchor_failures
+        return self.chain_ok and not self.decision_mismatches and not self.anchor_failures and not self.reused_labels
 
 
 def link_hash(prev: str, seq: int, kind: str, at: str, body: object) -> str:
@@ -41,6 +43,18 @@ def check_chain(entries: list[dict], report: Report) -> None:
             report.broken_at = e["seq"]
             return
         prev = e["hash"]
+
+
+def check_draws(entries: list[dict], report: Report) -> None:
+    seen: set[int] = set()
+    for e in entries:
+        if e["kind"] != "labels.drawn":
+            continue
+        for i in e["body"]["items"]:
+            if i in seen:
+                report.reused_labels.append(i)
+            seen.add(i)
+    report.labels_drawn = len(seen)
 
 
 def check_decisions(entries: list[dict], report: Report) -> None:
@@ -113,6 +127,7 @@ def verify(entries: list[dict], anchors: bool = True) -> Report:
     report = Report(entries=len(entries))
     check_chain(entries, report)
     if report.chain_ok:
+        check_draws(entries, report)
         check_decisions(entries, report)
         if anchors:
             check_anchors(entries, report)
