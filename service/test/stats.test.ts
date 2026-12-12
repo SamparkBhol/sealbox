@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confidenceSequence, eValue, initialState, toUnit, update } from "../src/stats/betting";
+import { confidenceSequence, eValue, initialState, observe } from "../src/stats/betting";
 import { londThreshold, onlineEBH } from "../src/stats/online";
 
 function rng(seed: number) {
@@ -31,7 +31,7 @@ describe("betting e-process", () => {
       const draw = diffSampler(rng(r + 1), 0.06, 0.06);
       let state = initialState();
       for (let i = 0; i < 400; i++) {
-        state = update(state, toUnit(draw()), alpha);
+        state = observe(state, draw(), alpha);
         if (eValue(state) >= 1 / alpha) {
           crossed++;
           break;
@@ -47,7 +47,7 @@ describe("betting e-process", () => {
     for (let r = 0; r < 1000; r++) {
       const draw = diffSampler(rng(r + 7), 0.03, 0.09);
       let state = initialState();
-      for (let i = 0; i < 400; i++) state = update(state, toUnit(draw()), alpha);
+      for (let i = 0; i < 400; i++) state = observe(state, draw(), alpha);
       if (eValue(state) >= 1 / alpha) crossed++;
     }
     expect(crossed).toBe(0);
@@ -60,7 +60,7 @@ describe("betting e-process", () => {
       const draw = diffSampler(rng(r + 99), 0.12, 0.04);
       let state = initialState();
       for (let i = 0; i < 1500; i++) {
-        state = update(state, toUnit(draw()), alpha);
+        state = observe(state, draw(), alpha);
         if (eValue(state) >= 1 / alpha) {
           found++;
           break;
@@ -80,7 +80,7 @@ describe("confidence sequence", () => {
       const draw = diffSampler(rng(1000 + r), 0.1, 0.05);
       let state = initialState();
       for (let i = 0; i < 600; i++) {
-        state = update(state, toUnit(draw()), alpha);
+        state = observe(state, draw(), alpha);
         const { low, high } = confidenceSequence(state, alpha);
         if (truth < low || truth > high) {
           missed++;
@@ -97,7 +97,7 @@ describe("confidence sequence", () => {
     let state = initialState();
     const widths: number[] = [];
     for (let i = 1; i <= 2000; i++) {
-      state = update(state, toUnit(draw()), alpha);
+      state = observe(state, draw(), alpha);
       if (i % 500 === 0) {
         const { low, high } = confidenceSequence(state, alpha);
         widths.push(high - low);
@@ -135,7 +135,7 @@ describe("run wide control", () => {
         const draw = diffSampler(rng(r * 1000 + index), 0.05, 0.05);
         let state = initialState();
         for (let i = 0; i < 300; i++) {
-          state = update(state, toUnit(draw()), alpha);
+          state = observe(state, draw(), alpha);
           if (eValue(state) >= londThreshold(alpha, index, horizon, keeps)) {
             keeps++;
             break;
