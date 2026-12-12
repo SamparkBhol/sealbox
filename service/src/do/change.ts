@@ -66,6 +66,7 @@ export interface ChangeView {
 }
 
 export const BASELINE = "baseline";
+const QUEUE_CAP = 2000;
 
 function ruleKey(r: { metric: string; slice?: string }): string {
   return r.slice ? `${r.metric}@${r.slice}` : r.metric;
@@ -419,30 +420,55 @@ export class Change extends Base {
     const arms = new Set(this.sql.exec<{ arm: string }>(`SELECT arm FROM arms`).toArray().map((r) => r.arm));
     const running = new Set(this.running());
     const obsByArm = new Map<string, { rule: string; value: number }[]>();
+    if (!running.size) return { accepted: 0, paired: 0 };
     let accepted = 0;
+    const fresh = new Map<string, number[]>();
     for (const e of events) {
       const m = metrics.get(e.metric);
       if (!m || !arms.has(e.arm) || !Number.isFinite(e.value)) continue;
       accepted++;
-      const seq = this.sql.exec<{ n: number }>(`SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM queue WHERE arm = ? AND metric = ?`, e.arm, e.metric).one().n;
-      this.sql.exec(`INSERT INTO queue (arm, metric, seq, unit, value) VALUES (?, ?, ?, ?, ?)`, e.arm, e.metric, seq, e.unit, e.value);
+      const k = `${e.arm}\u0000${e.metric}`;
+      (fresh.get(k) ?? fresh.set(k, []).get(k)!).push(e.value);
     }
-    let progress = true;
-    while (progress) {
-      progress = false;
-      for (const arm of running) {
-        for (const [key, m] of metrics) {
-          const c = this.sql.exec<{ seq: number; value: number }>(`SELECT seq, value FROM queue WHERE arm = ? AND metric = ? ORDER BY seq LIMIT 1`, arm, key).toArray()[0];
-          const b = this.sql.exec<{ seq: number; value: number }>(`SELECT seq, value FROM queue WHERE arm = ? AND metric = ? ORDER BY seq LIMIT 1`, BASELINE, key).toArray()[0];
-          if (!c || !b) continue;
-          this.sql.exec(`DELETE FROM queue WHERE arm = ? AND metric = ? AND seq = ?`, arm, key, c.seq);
-          this.sql.exec(`DELETE FROM queue WHERE arm = ? AND metric = ? AND seq = ?`, BASELINE, key, b.seq);
-          const diff = Math.max(-1, Math.min(1, ((m.direction === "higher" ? 1 : -1) * (c.value - b.value)) / m.scale));
+    for (const [key, m] of metrics) {
+      const lanes = new Map<string, { stored: { seq: number; value: number }[]; added: number[]; used: number; top: number }>();
+      for (const arm of arms) {
+        if (arm !== BASELINE && !running.has(arm)) continue;
+        const stored = this.sql.exec<{ seq: number; value: number }>(`SELECT seq, value FROM queue WHERE arm = ? AND metric = ? ORDER BY seq`, arm, key).toArray();
+        lanes.set(arm, { stored, added: fresh.get(`${arm}\u0000${key}`) ?? [], used: 0, top: stored.length ? stored[stored.length - 1].seq : 0 });
+      }
+      const take = (arm: string): number | null => {
+        const l = lanes.get(arm)!;
+        if (l.used >= l.stored.length + l.added.length) return null;
+        const v = l.used < l.stored.length ? l.stored[l.used].value : l.added[l.used - l.stored.length];
+        l.used++;
+        return v;
+      };
+      const left = (arm: string) => {
+        const l = lanes.get(arm)!;
+        return l.stored.length + l.added.length - l.used;
+      };
+      let progress = true;
+      while (progress) {
+        progress = false;
+        for (const arm of running) {
+          if (!left(arm) || !left(BASELINE)) continue;
+          const c = take(arm)!;
+          const b = take(BASELINE)!;
+          const diff = Math.max(-1, Math.min(1, ((m.direction === "higher" ? 1 : -1) * (c - b)) / m.scale));
           const list = obsByArm.get(arm) ?? [];
           for (const rule of this.rulesFor(key, null)) list.push({ rule: rule.key, value: diff });
           obsByArm.set(arm, list);
           progress = true;
         }
+      }
+      for (const [arm, l] of lanes) {
+        const usedStored = Math.min(l.used, l.stored.length);
+        if (usedStored) this.sql.exec(`DELETE FROM queue WHERE arm = ? AND metric = ? AND seq <= ?`, arm, key, l.stored[usedStored - 1].seq);
+        const rest = l.added.slice(Math.max(0, l.used - l.stored.length)).slice(-QUEUE_CAP);
+        let seq = l.top;
+        for (const value of rest) this.sql.exec(`INSERT INTO queue (arm, metric, seq, unit, value) VALUES (?, ?, ?, ?, ?)`, arm, key, ++seq, "", value);
+        if (seq - QUEUE_CAP > 0 && l.stored.length - usedStored + rest.length > QUEUE_CAP) this.sql.exec(`DELETE FROM queue WHERE arm = ? AND metric = ? AND seq <= ?`, arm, key, seq - QUEUE_CAP);
       }
     }
     let paired = 0;

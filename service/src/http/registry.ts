@@ -38,7 +38,7 @@ export function openapi(serverUrl: string): Record<string, unknown> {
     paths[path][s.method] = {
       summary: s.summary,
       tags: [s.tag],
-      operationId: `${s.method}${s.path.replace(/\/v1/, "").replace(/[/:{}-]+(\w)/g, (_, ch: string) => ch.toUpperCase())}`,
+      operationId: `${s.method}${s.path.replace(/\/v1/, "").replace(/[/:{}-]+(\w)/g, (_, ch: string) => ch.toUpperCase()).replace(/[^A-Za-z0-9]/g, "")}`,
       parameters: [...params, ...query],
       security,
       ...(typeof s.access === "object" ? { "x-sealbox-scopes": s.access.scopes } : {}),

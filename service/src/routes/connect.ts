@@ -35,6 +35,26 @@ define(connect, { method: "get", path: "/w/:ws/deliveries", summary: "Recent del
   return c.json({ deliveries: await workspaceStub(c.env, ws(c).id).deliveries(100) });
 });
 
+const gate = async (c: Ctx) => {
+  const stub = workspaceStub(c.env, ws(c).id);
+  const id = c.req.query("change") ?? (c.req.query("jira") ? await stub.changeForIssue(c.req.query("jira")!) : null);
+  if (!id || !(await stub.changeProject(id))) throw new Fault(404, "change_missing", "No change matches. Pass change or jira.");
+  const view = await changeStub(c.env, ws(c).id, id).view();
+  const decisions = view.arms.filter((a) => a.arm !== "baseline").map((a) => a.decision);
+  const verdict = decisions.includes("ship") ? "ship" : decisions.every((d) => d === "reject") ? "reject" : decisions.some((d) => d === "running") ? "running" : "hold";
+  const ship = verdict === "ship";
+  const payload = {
+    change: id,
+    verdict,
+    ship,
+    done: view.status === "decided",
+    arms: view.arms.filter((a) => a.arm !== "baseline").map((a) => ({ arm: a.arm, name: a.name, decision: a.decision, reasons: a.verdict?.reasons ?? [] })),
+    url: `${c.env.PUBLIC_URL}/w/${ws(c).slug}/c/${id}`,
+  };
+  if (c.req.query("format") === "status") return c.json(payload, ship ? 200 : 409);
+  return c.json(payload);
+};
+
 define(
   connect,
   {
@@ -45,25 +65,20 @@ define(
     access: { scopes: ["read"] },
     query: { change: "change id", jira: "issue key linked to the change", format: "json (default) or status, which answers 200 to ship and 409 otherwise" },
   },
-  async (c) => {
-    const stub = workspaceStub(c.env, ws(c).id);
-    const id = c.req.query("change") ?? (c.req.query("jira") ? await stub.changeForIssue(c.req.query("jira")!) : null);
-    if (!id || !(await stub.changeProject(id))) throw new Fault(404, "change_missing", "No change matches. Pass change or jira.");
-    const view = await changeStub(c.env, ws(c).id, id).view();
-    const decisions = view.arms.filter((a) => a.arm !== "baseline").map((a) => a.decision);
-    const verdict = decisions.includes("ship") ? "ship" : decisions.every((d) => d === "reject") ? "reject" : decisions.some((d) => d === "running") ? "running" : "hold";
-    const ship = verdict === "ship";
-    const payload = {
-      change: id,
-      verdict,
-      ship,
-      done: view.status === "decided",
-      arms: view.arms.filter((a) => a.arm !== "baseline").map((a) => ({ arm: a.arm, name: a.name, decision: a.decision, reasons: a.verdict?.reasons ?? [] })),
-      url: `${c.env.PUBLIC_URL}/w/${ws(c).slug}/c/${id}`,
-    };
-    if (c.req.query("format") === "status") return c.json(payload, ship ? 200 : 409);
-    return c.json(payload);
+  gate,
+);
+
+define(
+  connect,
+  {
+    method: "post",
+    path: "/w/:ws/gate",
+    summary: "The same gate for webhooks that only POST, such as Flagger",
+    tag: "integrations",
+    access: { scopes: ["read"] },
+    query: { change: "change id", jira: "issue key linked to the change", format: "json (default) or status, which answers 200 to ship and 409 otherwise" },
   },
+  gate,
 );
 
 define(connect, { method: "get", path: "/w/:ws/flags", summary: "Traffic split for every flag, for OpenFeature providers", tag: "integrations", access: { scopes: ["events", "read"] } }, async (c) => {
