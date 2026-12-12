@@ -95,7 +95,7 @@ function presented(c: Ctx): { secret: string; via: "bearer" | "cookie" } | null 
   return cookie ? { secret: cookie, via: "cookie" } : null;
 }
 
-async function resolve(c: Ctx): Promise<Principal | null> {
+export async function resolve(c: Ctx): Promise<Principal | null> {
   const p = presented(c);
   if (!p) return null;
   if (!(p.via === "bearer" ? TOKEN.test(p.secret) || SESSION.test(p.secret) : SESSION.test(p.secret))) throw new Fault(401, "unauthorized", "The credential is malformed.");

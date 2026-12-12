@@ -14,7 +14,7 @@ import { directoryStub, gateStub, workspaceStub } from "../do/stubs";
 import { b64url, unb64url } from "../lib/crypto";
 import { randomToken } from "../lib/hash";
 import { Fault } from "../http/fault";
-import { actor, body, hashSecret, SESSION_COOKIE, type AppEnv, type Ctx } from "../http/middleware";
+import { actor, body, hashSecret, resolve, SESSION_COOKIE, type AppEnv, type Ctx } from "../http/middleware";
 import { define } from "../http/registry";
 
 export const auth = new Hono<AppEnv>();
@@ -112,8 +112,12 @@ define(auth, { method: "post", path: "/auth/logout", summary: "Sign out", tag: "
   return c.json({ ok: true });
 });
 
-define(auth, { method: "get", path: "/me", summary: "The signed in person and their workspaces", tag: "auth", access: "session" }, async (c) => {
-  const p = c.get("principal")!;
+define(auth, { method: "get", path: "/me", summary: "The signed in person and their workspaces, or nobody", tag: "auth", access: "public" }, async (c) => {
+  const p = await resolve(c).catch((err) => {
+    if (err instanceof Fault && err.status === 401) return null;
+    throw err;
+  });
+  if (!p || p.kind !== "session") return c.json({ user: null, workspaces: [], passkeys: 0 });
   const dir = directoryStub(c.env);
   return c.json({ user: await dir.user(p.user!), workspaces: await dir.memberships(p.user!), passkeys: (await dir.passkeysFor(p.user!)).length });
 });

@@ -13,7 +13,7 @@ const decided = cloudEvent("/w/acme", "change.decided", {
   project: "support-bot",
   title: "Shorter refund answers",
   links: { jira: "AI-42" },
-  arms: [{ arm: "c1", decision: "ship", reasons: ["shown that resolution improves", "shown that latency does not get worse by more than 5.0 points"] }],
+  arms: [{ arm: "c1", decision: "ship", reasons: ["shown that resolution improves", "shown that latency does not get worse by more than 5 points"] }],
 }, "chg_1");
 
 describe("webhooks", () => {

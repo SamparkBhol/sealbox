@@ -15,7 +15,7 @@ GATE = {
     "url": "https://example.test/w/acme/c/chg_1",
     "arms": [
         {"arm": "c1", "name": "prompt v13", "decision": "ship", "reasons": ["shown that correct improves"]},
-        {"arm": "c2", "name": "prompt v14 | fast", "decision": "reject", "reasons": ["ruled out that latency does not get worse by more than 5.0 points"]},
+        {"arm": "c2", "name": "prompt v14 | fast", "decision": "reject", "reasons": ["ruled out that latency does not get worse by more than 5 points"]},
         {"arm": "c3", "name": "prompt v15", "decision": "running", "reasons": []},
     ],
 }

@@ -15,7 +15,7 @@ function ruleLabel(rule: RuleView, metrics: Metric[]): string {
   const m = metrics.find((x) => x.key === rule.metric);
   const name = m?.label ?? rule.metric;
   const where = rule.slice ? ` on ${rule.slice.replace(/^[a-z]+:/, "")}` : "";
-  return rule.test === "superiority" ? `${name}${where} improves` : `${name}${where} gets no more than ${(rule.margin * 100).toFixed(1)} points worse`;
+  return rule.test === "superiority" ? `${name}${where} improves` : `${name}${where} gets no more than ${(rule.margin * 100).toFixed(1).replace(/\.0$/, "")} points worse`;
 }
 
 function useChange(base: string) {

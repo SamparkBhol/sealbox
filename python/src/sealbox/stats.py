@@ -208,7 +208,7 @@ def label(v: RuleView) -> str:
     scope = f"{v.metric} on {v.slice}" if v.slice else v.metric
     if v.test == "superiority":
         return f"{scope} improves"
-    return f"{scope} does not get worse by more than {js_fixed(v.margin * 100)} points"
+    return f"{scope} does not get worse by more than {js_fixed(v.margin * 100).removesuffix('.0')} points"
 
 
 def decide(states: dict[str, State], policy: Policy, threshold: float, clusters: int | None = None) -> Verdict:

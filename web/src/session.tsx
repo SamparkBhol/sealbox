@@ -27,8 +27,8 @@ async function load(): Promise<Session> {
     }
   }
   try {
-    const me = await get<{ user: { id: string; name: string }; workspaces: Workspace[] }>("/me");
-    return { kind: "user", user: me.user, workspaces: me.workspaces };
+    const me = await get<{ user: { id: string; name: string } | null; workspaces: Workspace[] }>("/me");
+    return me.user ? { kind: "user", user: me.user, workspaces: me.workspaces } : { kind: "none" };
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) return { kind: "none" };
     throw err;

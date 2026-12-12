@@ -109,7 +109,7 @@ export function Home() {
           <p className="muted small">Support bot, change 14, against prompt v12</p>
           <ul className="plain">
             <li>shown that correct answers improve, by 23 points</li>
-            <li>shown that replies under two seconds drop less than 10 points</li>
+            <li>shown that replies under two seconds get no more than 10 points worse</li>
             <li>shown that Hindi tickets do not get worse</li>
           </ul>
           <p className="small">

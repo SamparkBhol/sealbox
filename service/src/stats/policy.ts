@@ -87,7 +87,7 @@ function label(v: RuleView): string {
   const named = v.name ?? v.metric;
   const base = /^[A-Z][a-z]/.test(named) ? named[0].toLowerCase() + named.slice(1) : named;
   const scope = v.slice ? `${base} on ${v.slice.replace(/^[a-z]+:/, "")}` : base;
-  return v.test === "superiority" ? `${scope} improves` : `${scope} does not get worse by more than ${(v.margin * 100).toFixed(1)} points`;
+  return v.test === "superiority" ? `${scope} improves` : `${scope} does not get worse by more than ${(v.margin * 100).toFixed(1).replace(/\.0$/, "")} points`;
 }
 
 export function decide(states: RuleState[], policy: Policy, threshold: number, clusters: number): Verdict {
