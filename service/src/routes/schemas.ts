@@ -27,6 +27,8 @@ export const createProject = z
   })
   .refine((p) => (p.kind === "labels" ? !!p.labelMetric : !!p.seedMetric), "labels projects need labelMetric, seeds projects need seedMetric");
 
+export const updateProject = z.object({ isPublic: z.boolean() });
+
 export const mintToken = z.object({
   scope: z.enum(["agent", "runner"]),
   label: z.string().min(1).max(60),

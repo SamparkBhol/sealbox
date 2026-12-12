@@ -67,6 +67,11 @@ export class Registry extends DurableObject<Env> {
     return row ? this.toProject(row) : null;
   }
 
+  async setVisibility(id: string, isPublic: boolean): Promise<ProjectRecord | null> {
+    this.sql.exec(`UPDATE projects SET is_public = ? WHERE id = ?`, isPublic ? 1 : 0, id);
+    return this.project(id);
+  }
+
   async publicProjects(): Promise<ProjectRecord[]> {
     return this.sql.exec(`SELECT * FROM projects WHERE is_public = 1 ORDER BY created_at DESC`).toArray().map((r) => this.toProject(r));
   }

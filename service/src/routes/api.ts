@@ -4,7 +4,7 @@ import { gate, registry, vault, type AppEnv, type Ctx } from "../http/context";
 import { Fault } from "../http/fault";
 import { hashToken, idempotent, parse, requireAdmin, requireScope, throttlePublic } from "../http/middleware";
 import { importAnchorKey } from "../ledger/rekor";
-import { commitCandidate, createProject, mintToken, revealBatch, sealLabels, seedResults } from "./schemas";
+import { commitCandidate, createProject, mintToken, revealBatch, sealLabels, seedResults, updateProject } from "./schemas";
 import type { Scope } from "../env";
 
 export const api = new Hono<AppEnv>();
@@ -53,6 +53,11 @@ api.post("/projects", requireAdmin(), async (c) => {
 api.get("/projects/:project", requireScope("owner", "agent", "runner"), async (c) => {
   const project = c.get("project")!;
   return c.json({ project, ...(await vault(c.env, project.id).summary()) });
+});
+
+api.patch("/projects/:project", requireScope("owner"), async (c) => {
+  const body = await parse(c, updateProject);
+  return c.json({ project: await registry(c.env).setVisibility(c.get("project")!.id, body.isPublic) });
 });
 
 api.post("/projects/:project/tokens", requireScope("owner"), async (c) => {

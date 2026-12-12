@@ -54,7 +54,7 @@ class Client:
                     time.sleep(min(wait, 20))
                     continue
                 raise SealboxError(err.code, problem.get("code", "http_error"), problem.get("message", raw.decode(errors="replace")[:200]), problem.get("requestId"), problem.get("details")) from None
-            except urllib.error.URLError:
+            except (urllib.error.URLError, TimeoutError):
                 if attempt < self.retries:
                     time.sleep(0.5 * 2**attempt)
                     continue
@@ -67,6 +67,9 @@ class Client:
             return self.request("POST", "/v1/projects", spec)
         finally:
             self.token = saved
+
+    def set_visibility(self, project: str, public: bool) -> dict:
+        return self.request("PATCH", f"/v1/projects/{project}", {"isPublic": public})
 
     def mint_token(self, project: str, scope: str, label: str) -> dict:
         return self.request("POST", f"/v1/projects/{project}/tokens", {"scope": scope, "label": label})
