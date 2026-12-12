@@ -118,6 +118,16 @@ define(auth, { method: "get", path: "/me", summary: "The signed in person and th
   return c.json({ user: await dir.user(p.user!), workspaces: await dir.memberships(p.user!), passkeys: (await dir.passkeysFor(p.user!)).length });
 });
 
+define(auth, { method: "get", path: "/key", summary: "The workspace and scopes of the access key you send", tag: "auth", access: "public" }, async (c) => {
+  const header = c.req.header("authorization") ?? "";
+  if (!header.startsWith("Bearer sbx_")) throw new Fault(401, "unauthorized", "Send an access key as a bearer token.");
+  const dir = directoryStub(c.env);
+  const token = await dir.tokenByHash(await hashSecret(c.env.TOKEN_PEPPER, header.slice(7).trim()));
+  const ws = token && !token.revoked ? await dir.workspace(token.workspace) : null;
+  if (!token || !ws) throw new Fault(401, "unauthorized", "This access key is not recognised or was revoked.");
+  return c.json({ workspace: { slug: ws.slug, name: ws.name, region: ws.region }, label: token.label, scopes: token.scopes });
+});
+
 define(auth, { method: "post", path: "/workspaces", summary: "Create a workspace", tag: "workspaces", access: "session", body: CreateWorkspace }, async (c) => {
   const input = await body(c, CreateWorkspace);
   const p = c.get("principal")!;

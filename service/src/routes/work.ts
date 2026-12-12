@@ -85,11 +85,17 @@ async function suiteOf(c: Ctx) {
   return suiteStub(c.env, ws(c).id, slug);
 }
 
-define(work, { method: "get", path: "/w/:ws/suites/:suite", summary: "Suite health and how many decisions it can still support", tag: "suites", access: { scopes: ["read"] } }, async (c) => {
+define(
+  work,
+  { method: "get", path: "/w/:ws/suites/:suite", summary: "Suite health and how many decisions it can still support", tag: "suites", access: { scopes: ["read"] }, query: { project: "plan with this project's error budget" } },
+  async (c) => {
   const stats = await (await suiteOf(c)).stats();
-  const threshold = londThreshold(0.05, 1, 200, 0);
+  const slug = c.req.query("project");
+  const project = slug ? await workspaceStub(c.env, ws(c).id).project(slug) : null;
+  const threshold = project ? londThreshold(0.05, project.changes + 1, project.horizon, project.shipped) : londThreshold(0.05, 1, 200, 0);
   return c.json({ suite: stats, plan: plan(stats.unspentClusters, [0.02, 0.05, 0.1], 0.5, threshold) });
-});
+  },
+);
 
 define(work, { method: "post", path: "/w/:ws/suites/:suite/cases", summary: "Add cases", tag: "suites", access: { scopes: ["cases"] }, body: AddCases }, async (c) => {
   const input = await body(c, AddCases);
@@ -107,7 +113,9 @@ define(
   async (c) => {
     const after = Number(c.req.query("after") ?? -1);
     const limit = Number(c.req.query("limit") ?? 100);
-    return c.json({ cases: await (await suiteOf(c)).cases({ spentOnly: true, after: Number.isFinite(after) ? after : -1, limit: Number.isFinite(limit) ? limit : 100 }) });
+    const stub = await suiteOf(c);
+    const sealed = (await stub.stats()).config.mode === "sealed";
+    return c.json({ cases: await stub.cases({ spentOnly: sealed, after: Number.isFinite(after) ? after : -1, limit: Number.isFinite(limit) ? limit : 100 }) });
   },
 );
 
@@ -223,7 +231,11 @@ define(work, { method: "post", path: "/w/:ws/changes/:change/tasks/:task", summa
 });
 
 define(work, { method: "get", path: "/w/:ws/changes/:change/ledger", summary: "Change ledger", tag: "changes", access: { scopes: ["read"] }, query: { after: "sequence" } }, async (c) => {
-  return json(c, await (await changeFor(c)).ledger(Number(c.req.query("after") ?? 0) || 0, 500), "entries");
+  return json(c, await (await changeFor(c)).ledger(Number(c.req.query("after") ?? 0) || 0, Math.min(1000, Number(c.req.query("limit") ?? 1000) || 1000)), "entries");
+});
+
+define(work, { method: "get", path: "/w/:ws/changes/:change/trace", summary: "Evidence over time for every arm and rule", tag: "changes", access: { scopes: ["read"] } }, async (c) => {
+  return c.json({ trace: await (await changeFor(c)).trace() });
 });
 
 define(work, { method: "get", path: "/w/:ws/changes/:change/attestation", summary: "Signed in-toto attestation of the verdict", tag: "changes", access: { scopes: ["read"] } }, async (c) => {

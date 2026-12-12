@@ -139,7 +139,7 @@ export const SubmitAnswers = z.object({
       z.object({
         case: z.number().int().min(0),
         arms: z.record(Answer),
-        judge: z.record(z.enum(["candidate", "baseline", "tie"])).optional(),
+        judge: z.record(z.union([z.enum(["candidate", "baseline", "tie"]), z.record(z.enum(["candidate", "baseline", "tie"]))])).optional(),
         proofs: z.record(z.array(z.object({ side: z.enum(["l", "r"]), hash: z.string().regex(/^[0-9a-f]{64}$/) }))).optional(),
       }),
     )

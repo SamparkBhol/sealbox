@@ -6,6 +6,7 @@ import type { ProofStep } from "../lib/merkle";
 import { londThreshold } from "../stats/online";
 import { advance, decide, start, type Policy, type Rule, type RuleState, type Verdict } from "../stats/policy";
 import { blendRange, blended, sampleForExpert } from "../stats/ppi";
+import { clustersNeeded } from "../stats/power";
 import { preference, type Answer } from "../stats/score";
 import { anchorStatement, statement } from "../ledger/attest";
 import type { AnchorReceipt } from "../ledger/rekor";
@@ -19,6 +20,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, arm TEXT NOT NULL, metric TEXT NOT NULL, rule_keys TEXT NOT NULL, cluster TEXT NOT NULL, expected INTEGER NOT NULL, context TEXT NOT NULL, left_arm TEXT NOT NULL, left_out TEXT NOT NULL, right_out TEXT NOT NULL, judge REAL, status TEXT NOT NULL, choice TEXT, reviewer TEXT, note TEXT, created_at TEXT NOT NULL, decided_at TEXT)`,
   `CREATE INDEX IF NOT EXISTS tasks_open ON tasks (status, created_at)`,
   `CREATE TABLE IF NOT EXISTS queue (arm TEXT NOT NULL, metric TEXT NOT NULL, seq INTEGER NOT NULL, unit TEXT NOT NULL, value REAL NOT NULL, PRIMARY KEY (arm, metric, seq))`,
+  `CREATE TABLE IF NOT EXISTS trace (id INTEGER PRIMARY KEY AUTOINCREMENT, arm TEXT NOT NULL, rule TEXT NOT NULL, n INTEGER NOT NULL, e REAL NOT NULL, low REAL NOT NULL, high REAL NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS trace_rule ON trace (arm, rule, id)`,
   `CREATE TABLE IF NOT EXISTS arms (arm TEXT PRIMARY KEY, name TEXT NOT NULL, ref TEXT, commitment TEXT, decision TEXT NOT NULL, verdict TEXT, decided_at TEXT, weight REAL NOT NULL DEFAULT 0)`,
 ];
 
@@ -57,6 +60,7 @@ export interface ChangeView {
   arms: ArmView[];
   threshold: number;
   openTasks: number;
+  notes: string[];
   head: { seq: number; hash: string } | null;
   anchor: AnchorReceipt | null;
 }
@@ -156,6 +160,27 @@ export class Change extends Base {
     let states = this.states(arm);
     for (const o of observations) states = advance(states, o.rule, o.value, alpha);
     this.saveStates(arm, states);
+    this.mark(arm, states);
+  }
+
+  private mark(arm: string, states: RuleState[]): void {
+    const clip = (x: number) => Math.max(-1e6, Math.min(1e6, x));
+    for (const r of decide(states, this.policy(), this.threshold(), states[0].state.n).rules) {
+      if (!r.n) continue;
+      this.sql.exec(`INSERT INTO trace (arm, rule, n, e, low, high) VALUES (?, ?, ?, ?, ?, ?)`, arm, r.key, r.n, clip(Math.log10(Math.max(r.eValue, 1e-9))), clip(r.interval.low), clip(r.interval.high));
+      const count = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM trace WHERE arm = ? AND rule = ?`, arm, r.key).one().n;
+      if (count > 400) {
+        this.sql.exec(`DELETE FROM trace WHERE id IN (SELECT id FROM trace WHERE arm = ? AND rule = ? ORDER BY id LIMIT 300) AND id % 2 = 0`, arm, r.key);
+      }
+    }
+  }
+
+  async trace(): Promise<Record<string, Record<string, [number, number, number, number][]>>> {
+    const out: Record<string, Record<string, [number, number, number, number][]>> = {};
+    for (const row of this.sql.exec<{ arm: string; rule: string; n: number; e: number; low: number; high: number }>(`SELECT arm, rule, n, e, low, high FROM trace ORDER BY id`)) {
+      ((out[row.arm] ??= {})[row.rule] ??= []).push([row.n, row.e, row.low, row.high]);
+    }
+    return out;
   }
 
   private slot(arm: string, rule: string, cluster: string, expected: number, value: number): number | null {
@@ -197,7 +222,7 @@ export class Change extends Base {
 
   async submitAnswers(
     drawId: string,
-    answers: { case: number; arms: Record<string, Answer>; judge?: Record<string, "candidate" | "baseline" | "tie">; proofs?: Record<string, ProofStep[]> }[],
+    answers: { case: number; arms: Record<string, Answer>; judge?: Record<string, "candidate" | "baseline" | "tie" | Record<string, "candidate" | "baseline" | "tie">>; proofs?: Record<string, ProofStep[]> }[],
   ): Promise<ChangeView> {
     const cfg = this.config();
     const draw = this.sql.exec<{ items: string; done: number }>(`SELECT items, done FROM draws WHERE id = ? AND kind = 'cases'`, drawId).toArray()[0];
@@ -229,7 +254,8 @@ export class Change extends Base {
         }
         const answer = answers.find((a) => a.case === s.case)!;
         for (const m of reviewMetrics) {
-          const judgeChoice = answer.judge?.[m.key];
+          const given = answer.judge?.[m.key];
+          const judgeChoice = typeof given === "string" ? given : given?.[arm];
           const judge = judgeChoice ? preference(judgeChoice) : null;
           if (m.expertRate < 1 && judge === null) throw new Fault(422, "judge_missing", `Metric ${m.key} blends a judge with experts, so every case needs a judge choice.`);
           const u = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
@@ -329,17 +355,17 @@ export class Change extends Base {
     const picked = choice === "tie" ? "tie" : (choice === "left") === (row.left_arm !== BASELINE) ? "candidate" : "baseline";
     const expert = preference(picked);
     this.sql.exec(`UPDATE tasks SET status = 'done', choice = ?, reviewer = ?, note = ?, decided_at = ? WHERE id = ?`, picked, reviewer, note ?? null, new Date().toISOString(), taskId);
+    const obs: { rule: string; value: number }[] = [];
     if (decision === "running") {
       const m = this.metric(row.metric) as Extract<MetricT, { source: "reviews" }>;
       const value = m.expertRate >= 1 ? expert : blended(row.judge ?? 0, expert, true, { rate: m.expertRate });
-      const obs: { rule: string; value: number }[] = [];
       for (const rule of JSON.parse(row.rule_keys) as string[]) {
         const v = this.slot(row.arm, rule, row.cluster, row.expected, value);
         if (v !== null) obs.push({ rule, value: v });
       }
       this.feed(row.arm, obs);
     }
-    await this.append("review.recorded", { task: taskId, arm: row.arm, metric: row.metric, choice: picked, reviewer, judge: row.judge });
+    await this.append("review.recorded", { task: taskId, arm: row.arm, metric: row.metric, cluster: row.cluster, choice: picked, reviewer, judge: row.judge, observations: obs as unknown as Json });
     return this.settle();
   }
 
@@ -537,6 +563,19 @@ export class Change extends Base {
     await workspaceStub(this.env, cfg.workspace).emit(type, cfg.id, { change: cfg.id, project: cfg.project, title: cfg.title, links: cfg.links, ...(data as Record<string, Json>) });
   }
 
+  private notes(threshold: number): string[] {
+    const cfg = this.config();
+    const out: string[] = [];
+    for (const g of cfg.policy.guardrails) {
+      const needed = clustersNeeded(g.margin, 0.5, threshold, 2, (1 - g.margin) / 2);
+      const label = cfg.metrics.find((m) => m.key === g.metric)?.label ?? g.metric;
+      if (needed > cfg.policy.maxClusters) {
+        out.push(`${label} allows a ${(g.margin * 100).toFixed(1)} point drop. Proving that takes about ${Number.isFinite(needed) ? needed.toLocaleString("en") : "unlimited"} observations even when nothing changed, more than the ${cfg.policy.maxClusters.toLocaleString("en")} allowed. Widen the margin or allow more.`);
+      }
+    }
+    return out;
+  }
+
   async view(): Promise<ChangeView> {
     const cfg = this.config();
     const threshold = this.threshold();
@@ -558,6 +597,7 @@ export class Change extends Base {
       arms,
       threshold,
       openTasks: this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM tasks WHERE status = 'open'`).one().n,
+      notes: this.notes(threshold),
       head: await this.head(),
       anchor: this.meta<AnchorReceipt>("anchor") ?? null,
     };

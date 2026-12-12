@@ -60,6 +60,12 @@ define(open, { method: "get", path: "/public/:ws/changes/:change/ledger", summar
   return c.newResponse(`{"entries":${await stub.ledger(Number(c.req.query("after") ?? 0) || 0, 1000)}}`, 200, { "content-type": "application/json" });
 });
 
+define(open, { method: "get", path: "/public/:ws/changes/:change/trace", summary: "Evidence over time for a public change", tag: "public", access: "public" }, async (c) => {
+  const { stub } = await publicChange(c);
+  c.header("cache-control", "public, max-age=10");
+  return c.json({ trace: await stub.trace() });
+});
+
 define(open, { method: "get", path: "/public/:ws/changes/:change/attestation", summary: "Signed attestation of a public change", tag: "public", access: "public" }, async (c) => {
   const { ws, stub } = await publicChange(c);
   return c.json(await attestation(c.env, ws, await stub.view(), await stub.anchored()));
