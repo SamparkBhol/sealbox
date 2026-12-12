@@ -89,7 +89,7 @@ describe("gate policy", () => {
   it("explains itself", () => {
     const v = run(77, [0.15, 0.05], [0.05, 0.05]);
     expect(v.reasons.join(" ")).toMatch(/quality improves/);
-    expect(v.reasons.join(" ")).toMatch(/latency does not drop more than 5.0 points/);
+    expect(v.reasons.join(" ")).toMatch(/latency does not get worse by more than 5.0 points/);
   });
 });
 

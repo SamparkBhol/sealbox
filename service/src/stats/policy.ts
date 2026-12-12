@@ -8,6 +8,7 @@ export interface Rule {
   test: Test;
   margin: number;
   slice?: string;
+  name?: string;
 }
 
 export interface Policy {
@@ -30,6 +31,7 @@ export interface RuleView {
   test: Test;
   margin: number;
   slice?: string;
+  name?: string;
   n: number;
   effect: number;
   eValue: number;
@@ -71,6 +73,7 @@ function view(s: RuleState, alpha: number, threshold: number): RuleView {
     test: s.rule.test,
     margin: s.rule.margin,
     slice: s.rule.slice,
+    name: s.rule.name,
     n: s.state.n,
     effect: meanEffect(s.state),
     eValue: e,
@@ -81,8 +84,10 @@ function view(s: RuleState, alpha: number, threshold: number): RuleView {
 }
 
 function label(v: RuleView): string {
-  const scope = v.slice ? `${v.metric} on ${v.slice}` : v.metric;
-  return v.test === "superiority" ? `${scope} improves` : `${scope} does not drop more than ${(v.margin * 100).toFixed(1)} points`;
+  const named = v.name ?? v.metric;
+  const base = /^[A-Z][a-z]/.test(named) ? named[0].toLowerCase() + named.slice(1) : named;
+  const scope = v.slice ? `${base} on ${v.slice.replace(/^[a-z]+:/, "")}` : base;
+  return v.test === "superiority" ? `${scope} improves` : `${scope} does not get worse by more than ${(v.margin * 100).toFixed(1)} points`;
 }
 
 export function decide(states: RuleState[], policy: Policy, threshold: number, clusters: number): Verdict {

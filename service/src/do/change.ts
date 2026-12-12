@@ -71,9 +71,10 @@ function ruleKey(r: { metric: string; slice?: string }): string {
   return r.slice ? `${r.metric}@${r.slice}` : r.metric;
 }
 
-function toPolicy(spec: PolicySpecT): Policy {
-  const primary: Rule = { key: ruleKey(spec.primary), metric: spec.primary.metric, test: spec.primary.test, margin: spec.primary.margin, slice: spec.primary.slice };
-  const guardrails: Rule[] = spec.guardrails.map((g) => ({ key: ruleKey(g), metric: g.metric, test: g.test, margin: g.margin, slice: g.slice }));
+function toPolicy(spec: PolicySpecT, metrics: MetricT[] = []): Policy {
+  const name = (key: string) => metrics.find((m) => m.key === key)?.label;
+  const primary: Rule = { key: ruleKey(spec.primary), metric: spec.primary.metric, test: spec.primary.test, margin: spec.primary.margin, slice: spec.primary.slice, name: name(spec.primary.metric) };
+  const guardrails: Rule[] = spec.guardrails.map((g) => ({ key: ruleKey(g), metric: g.metric, test: g.test, margin: g.margin, slice: g.slice, name: name(g.metric) }));
   return { alpha: spec.alpha, primary, guardrails, maxClusters: spec.maxClusters };
 }
 
@@ -89,7 +90,8 @@ export class Change extends Base {
   }
 
   private policy(): Policy {
-    return toPolicy(this.config().policy);
+    const cfg = this.config();
+    return toPolicy(cfg.policy, cfg.metrics);
   }
 
   private metric(key: string): MetricT {
@@ -126,7 +128,7 @@ export class Change extends Base {
     candidates.forEach((c, i) => {
       this.sql.exec(`INSERT INTO arms (arm, name, ref, commitment, decision, weight) VALUES (?, ?, ?, ?, 'running', ?)`, `c${i + 1}`, c.name, c.ref ?? null, c.commitment ?? null, weight);
     });
-    const policy = toPolicy(cfg.policy);
+    const policy = toPolicy(cfg.policy, cfg.metrics);
     for (const arm of this.candidates()) {
       const states = start(policy, (rule) => {
         const m = cfg.metrics.find((x) => x.key === rule.metric)!;
