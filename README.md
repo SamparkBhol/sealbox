@@ -111,11 +111,12 @@ Tools are `project_status`, `commit_candidate`, `draw_batch`, `reveal_batch`, `c
                      cron every 30 min  ->  Sigstore Rekor
 ```
 
-Each project lives in its own Durable Object, which makes it the single writer for its pool and ledger, so a label can never be drawn twice and the chain never forks. Tokens are stored as peppered SHA 256 hashes and scoped to owner, agent or runner. Every mutating route accepts an idempotency key, and replays return the stored response. The web notebook is served from the same Worker.
+Each project lives in its own Durable Object, which makes it the single writer for its pool and ledger, so the chain never forks. Draws walk a secret keyed permutation of the pool (a cycle walking Feistel network over SHA 256), so no label is drawn twice and a draw writes nothing per label. Tokens are stored as peppered SHA 256 hashes and scoped to owner, agent or runner. Every mutating route accepts an idempotency key, and replays return the stored response. The web notebook is served from the same Worker.
 
 | route | scope | does |
 |---|---|---|
 | `POST /v1/projects` | admin | create a project, returns an owner token |
+| `PATCH /v1/projects/:p` | owner | list or unlist a project |
 | `POST /v1/projects/:p/tokens` | owner | mint an agent or runner token |
 | `POST /v1/projects/:p/labels` | owner | seal labels in chunks, then `labels/close` |
 | `POST /v1/projects/:p/candidates` | agent | commit a Merkle root and a claim |
@@ -130,7 +131,7 @@ Each project lives in its own Durable Object, which makes it the single writer f
 
 ## Verifying a ledger
 
-`sealbox verify <project>` downloads the ledger and checks it with nothing from the server taken on trust. It rehashes the chain from genesis, replays every evidence update from the revealed scores and recomputes each e value, threshold and decision, then fetches each anchor from Rekor and checks that the logged digest matches the head it claims. Rekor checked the signature against the published anchor key when it accepted the entry. The web notebook runs the chain and anchor check in the browser.
+`sealbox verify <project>` downloads the ledger and checks it with nothing from the server taken on trust. It rehashes the chain from genesis, confirms no label was drawn twice, replays every evidence update from the revealed scores and recomputes each e value, threshold and decision, then fetches each anchor from Rekor and checks that the logged digest matches the head it claims. Rekor checked the signature against the published anchor key when it accepted the entry. The web notebook runs the chain and anchor check in the browser.
 
 ## Limits
 
