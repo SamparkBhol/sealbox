@@ -2,7 +2,7 @@
   "name": "@sealbox/sdk",
   "version": "0.4.0",
   "description": "Client for the Sealbox decision API, with an OpenFeature provider and an outcome exporter",
-  "license": "Apache-2.0",
+  "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

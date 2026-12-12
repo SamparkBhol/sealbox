@@ -1,156 +1,166 @@
 # sealbox
 
-Sealbox is an evaluation escrow for autonomous research agents. An agent that tunes models or code in a loop has to prove each change on labels it has never seen, and a change is kept only when the evidence clears a bar that controls false discoveries across the whole run, however long the loop goes on.
+Sealbox decides whether a change should ship. A new prompt, a model, a training recipe, a feature behind a flag or a new reply template all raise the same question. Is this better than what runs today, and how soon can we know?
 
-Live at https://sealbox.sampark-bhol.workers.dev
+You give it the evidence your team already has. It keeps checking as the evidence arrives and answers ship, do not ship or not proven as soon as the evidence is strong enough. It never answers on a lucky streak, and anyone can check a verdict without trusting the server.
 
-## Why
+Live at https://sealbox.sampark-bhol.workers.dev, with a two minute walkthrough on the home page.
 
-Agent loops in the style of AIDE, AlphaEvolve or autoresearch propose a change, score it on a fixed validation set and keep it if the number went up. Two things go wrong.
+## Four kinds of evidence
 
-1. Noise. One noisy comparison per change keeps a lot of changes that do nothing. Jalaian and Dasari (NeurIPS 2026) measured single run acceptance keeping about half of changes that were neutral by construction, and fixed most of it with a sequential test.
-2. Reuse. The same validation set is scored hundreds of times, so the loop slowly fits it. Dwork and colleagues showed how fast adaptive reuse breaks a holdout, and MLE bench style agents show the gap between validation and private leaderboard scores in practice.
+**Test cases.** A suite of cases with reference answers is sealed. Each case is shown to the code under test once and scored on the server against a reference nobody on the team can read back, so nobody tunes to the test by accident.
 
-A sequential test fixes the first problem but not the second. Sealbox fixes both by holding the labels itself, spending each one exactly once, and running the test across the whole sequence of candidates instead of one at a time.
+**Benchmark runs.** Both versions run on the same seeds, issued by the service. Seed luck cancels out in the paired difference, and a two point gain stops being a coin toss.
+
+**Live traffic.** Users are split by a feature flag that Sealbox owns, through OpenFeature. The rollout only widens while every guardrail holds.
+
+**Reviews.** People pick between two unlabelled outputs in a blind queue, one key press each. An AI judge can take most of the pairs while a random sample of human picks corrects its bias.
 
 ## How a decision is made
 
-1. **Commit.** The agent predicts the entire sealed pool and sends only the Merkle root of those predictions, plus the gain it claims. It cannot change a prediction after this point.
-2. **Draw.** The service picks a batch of examples that no candidate has been scored on and marks them spent.
-3. **Reveal.** The agent opens its predictions for that batch with Merkle proofs, and the predictions of the parent it is compared against. Anything that does not match a root is refused.
-4. **Bet.** Each paired score difference updates a betting e process (Waudby Smith and Ramdas 2023, aGRAPA bets) and a predictable plug in empirical Bernstein confidence sequence for the true gain.
-5. **Decide.** The candidate is kept when its e value clears the online e BH threshold (Xu and Ramdas 2024, Fischer and Ramdas 2024) and the confidence sequence sits above zero. It is dropped when the sequence falls to zero or its label allowance runs out. A kept candidate becomes the parent for everything after it.
-6. **Anchor.** Every step is appended to a hash chained ledger, and the head is signed into the Sigstore Rekor transparency log every half hour.
+1. A change names what runs today, up to five things to try, the main goal and the guardrails that must not break. A rule can be split by a field such as language, so a gain in English cannot hide a loss in Hindi.
+2. Every piece of evidence is written to the change ledger the moment it lands, chained by hash to the entry before it.
+3. Each rule keeps a betting e process (Waudby Smith and Ramdas 2023, aGRAPA bets) and a confidence sequence for the effect. Both stay valid at every look, so checking after each batch costs nothing.
+4. A candidate ships when every rule clears the bar. It is rejected as soon as any rule clearly fails, and the change ends as not proven when its limits run out.
+5. The bar comes from online e LOND over every change in a project, so the chance of shipping something that is no better stays under alpha however many changes the project decides. With several candidates the bar rises with their count.
+6. The final verdict is signed as an in toto statement and recorded in the Sigstore Rekor log. It then reaches Jira, Teams, webhooks and the pipeline gate, and the feature flag moves.
 
-The false keep rate across the run stays at or below alpha under arbitrary dependence between candidates, because e values remain valid under optional stopping and the online e BH rule is self consistent.
+Before a change starts, a planner estimates how many fresh cases it will need and warns when a guardrail is too tight for the limits to settle it.
 
-For code changes scored by a metric rather than labels, a project is created with kind `seeds`. A trusted runner checks out both commits in separate git worktrees, runs them on seeds issued by the service and reports paired results. The same test and ledger apply.
+## Why a bar matters
 
-## Results
+An agent proposed 60 changes to a forest cover classifier, ten times over, and each rule below decided which changes to keep. The real gain was then measured on 100,000 rows that no rule ever touched.
 
-Covertype (spruce against lodgepole pine), a gradient boosting agent proposing one change at a time for 60 steps, three keep rules, each run with the same random seeds. Real gain is measured on 100,000 rows no rule ever touches.
+| rule | kept | kept but no better | runs with one | claimed gain | real gain |
+|---|---|---|---|---|---|
+| single run on a reused test set | 71 | 7 | 5 of 10 | +6.51% | +5.47% |
+| sequential test on a reused test set | 23 | 0 | 0 of 10 | +4.16% | +3.73% |
+| sealbox | 23 | 0 | 0 of 10 | +4.13% | +3.82% |
 
-| rule | keeps | false keeps | runs with a false keep | claimed gain | real gain | sealed labels per run |
-|---|---|---|---|---|---|---|
-| single run on reused validation | 71 | 7 | 5 of 10 | +6.51% | +5.47% | 0 |
-| sequential test on reused validation | 23 | 0 | 0 of 10 | +4.16% | +3.73% | 0 |
-| sealbox | 23 | 0 | 0 of 10 | +4.13% | +3.82% | 224,563 |
-
-Ten runs per rule. Gains are per run averages over the baseline. The single run rule climbs furthest, but a tenth of what it keeps is no better on fresh data and it overstates its gain by a full point. Testing sequentially on the reused set removes the false keeps. Sealbox matches that, overstates the least, and does it without ever scoring a label twice, which is what keeps the guarantee honest when the loop runs much longer than 60 steps. The price is about 225,000 fresh labels per run.
-
-Reproduce with
+The single run climbs furthest, but a tenth of what it keeps is no better and it overstates its gain by a full point. A sequential test on the reused set removes the false keeps. Sealbox matches that while scoring each label only once, which is what keeps the guarantee honest when a loop runs far longer than 60 steps. The price is about 225,000 fresh labels per run.
 
 ```
 cd bench
 python compare.py 10
 ```
 
-The statistics are also checked directly. `service/test/stats.test.ts` runs simulated null candidates and confirms the crossing rate stays under alpha, the confidence sequence covers the true mean, power is above 0.9 for a real effect, and the run wide false keep rate holds.
+`service/test/stats.test.ts` checks the statistics directly. It runs simulated null candidates and confirms the crossing rate stays under alpha, the confidence sequence covers the true mean, and power is high for a real effect.
 
 ## Using it
+
+### In the browser
+
+Sign in with a passkey, create a workspace and a project, and propose a change. The form covers all four kinds of evidence and shows the same request as an API call. Reviewers work through the queue at `/w/<workspace>/review`, and anyone can check a verdict at `/verify`.
 
 ### Python
 
 ```
-pip install "git+https://github.com/SamparkBhol/sealbox#subdirectory=python"
+pip install "sealbox @ git+https://github.com/SamparkBhol/sealbox#subdirectory=python"
 ```
 
 ```python
-from sealbox import Client, Referee
+from sealbox import Client, decide
 
-ref = Referee(Client(token=AGENT_TOKEN), "covertype")
-ref.baseline("default model", predict(pool))
-verdict = ref.judge("deeper trees", predict(pool), claim=0.012)
-print(verdict.status, verdict.effect, verdict.interval)
+client = Client("https://sealbox.sampark-bhol.workers.dev", key="sbx_...", workspace="acme")
+
+change = client.create_change({
+    "project": "support-bot",
+    "title": "Answer the refund question first",
+    "suite": "tickets",
+    "baseline": {"name": "prompt v13"},
+    "candidates": [{"name": "prompt v14"}],
+    "metrics": [
+        {"key": "correct", "label": "Correct", "source": "cases", "scorer": {"kind": "exact", "field": "intent"}},
+        {"key": "fast", "label": "Latency", "source": "cases", "scorer": {"kind": "latency", "budgetMs": 2000}},
+    ],
+    "policy": {"primary": {"metric": "correct"}, "guardrails": [{"metric": "fast", "margin": 0.1}]},
+})
+
+view = decide(client, change, {"prompt v13": old_bot, "prompt v14": new_bot})
+print(view["status"], [a["decision"] for a in view["arms"]])
 ```
 
-The CLI covers the owner side.
+`benchmark` does the same for seeded runs, and `sealbox.adapters` turns logs from Inspect, LM Evaluation Harness, promptfoo and JUnit into evidence.
+
+### Command line and CI
 
 ```
-sealbox project covertype --public --alpha 0.05 --horizon 100
-sealbox seal covertype labels.txt
-sealbox token covertype agent
-sealbox judge covertype preds.txt --name "deeper trees" --parent incumbent.txt --claim 0.012
-sealbox verify covertype
+export SEALBOX_URL=https://sealbox.sampark-bhol.workers.dev SEALBOX_WORKSPACE=acme SEALBOX_KEY=sbx_...
+sealbox change create change.yaml
+sealbox run chg_... bots:answer
+sealbox gate --change chg_...
+sealbox verify chg_...
 ```
 
-### MCP
+`gate` exits 0 only when the change ships, so any pipeline can use it as a step. `verify` replays the ledger offline, recomputes every verdict and checks the signature.
 
-Any MCP client can talk to a project directly with an agent token.
-
-```json
-{
-  "mcpServers": {
-    "sealbox": {
-      "type": "http",
-      "url": "https://sealbox.sampark-bhol.workers.dev/mcp/covertype",
-      "headers": { "Authorization": "Bearer <agent token>" }
-    }
-  }
-}
-```
-
-Tools are `project_status`, `commit_candidate`, `draw_batch`, `reveal_batch`, `check_claim` and `ledger_tail`.
-
-## Architecture
+### Cairn
 
 ```
-            agent / MCP client          runner            browser
-                    \                     |                  /
-                     +------ Cloudflare Worker (Hono) ------+
-                     | request id, access log, errors,      |
-                     | token auth, rate limit, idempotency  |
-                     +---------+-------------+--------------+
-                               |             |
-                   Gate DO (per token)   Registry DO (projects, tokens)
-                               |
-                     Vault DO (per project, SQLite)
-                     sealed labels, candidates, betting state,
-                     hash chained ledger, idempotency records
-                               |
-                     cron every 30 min  ->  Sigstore Rekor
+sealbox cairn --project research --metric val_bpb --grep "val_bpb: ([0-9.]+)" --direction lower -- python train.py
 ```
 
-Each project lives in its own Durable Object, which makes it the single writer for its pool and ledger, so the chain never forks. Draws walk a secret keyed permutation of the pool (a cycle walking Feistel network over SHA 256), so no label is drawn twice and a draw writes nothing per label. Tokens are stored as peppered SHA 256 hashes and scoped to owner, agent or runner. Every mutating route accepts an idempotency key, and replays return the stored response. The web notebook is served from the same Worker.
+Set this as the run command of a [Cairn](https://github.com/SamparkBhol/Cairn) loop. Sealbox runs the last commit and the new one on the same fresh seeds and reports the new number only when it wins, so Cairn reverts everything else.
 
-| route | scope | does |
+### TypeScript and OpenFeature
+
+```ts
+import { OpenFeature } from "@openfeature/server-sdk";
+import { Sealbox } from "@sealbox/sdk";
+import { SealboxProvider } from "@sealbox/sdk/openfeature";
+
+const sb = new Sealbox({ url: "https://sealbox.sampark-bhol.workers.dev", key: process.env.SEALBOX_KEY, workspace: "acme" });
+await OpenFeature.setProviderAndWait(new SealboxProvider(sb));
+```
+
+Flag values come from the running change, and outcomes flow back to it in batches. Python and TypeScript bucket users the same way, so a user sees the same version from either side.
+
+### Agents
+
+The MCP server at `/mcp` lets an agent read changes, answer drawn cases, take review pairs and ask whether its own work should ship. The whole API is described at `/v1/openapi.json`.
+
+## Where it plugs in
+
+| place | what it does | where |
 |---|---|---|
-| `POST /v1/projects` | admin | create a project, returns an owner token |
-| `PATCH /v1/projects/:p` | owner | list or unlist a project |
-| `POST /v1/projects/:p/tokens` | owner | mint an agent or runner token |
-| `POST /v1/projects/:p/labels` | owner | seal labels in chunks, then `labels/close` |
-| `POST /v1/projects/:p/candidates` | agent | commit a Merkle root and a claim |
-| `POST /v1/projects/:p/candidates/:i/draw` | agent | draw fresh example ids |
-| `POST /v1/projects/:p/candidates/:i/reveal` | agent | open predictions with proofs |
-| `POST /v1/projects/:p/candidates/:i/seeds` | runner | issue fresh seeds |
-| `POST /v1/projects/:p/candidates/:i/results` | runner | report paired seed results |
-| `GET /v1/projects/:p/ledger` | owner | page through the ledger |
-| `GET /v1/public/:slug` | none | summary of a public project |
-| `GET /v1/public/:slug/ledger` | none | public ledger |
-| `GET /v1/anchor-key` | none | the key that signs Rekor entries |
+| Jira | the verdict lands on the issue and can move it | `integrations/jira` |
+| Microsoft Teams | a card in the channel when something is decided | `integrations/teams` |
+| Azure DevOps | a pipeline task that fails on do not ship | `integrations/azure-devops` |
+| Salesforce | the verdict on any record, and reviews inside a Flow | `integrations/salesforce` |
+| Google Sheets | rows become cases and verdicts come back into cells | `integrations/google-sheets` |
+| Argo Rollouts and Flagger | promotion waits for the gate | `integrations/kubernetes` |
+| OpenTelemetry | real conversations become test cases | `/v1/w/<workspace>/suites/<suite>/otlp/v1/traces` |
+| Webhooks | signed CloudEvents for every decision | workspace settings |
 
-## Verifying a ledger
+## Run your own copy
 
-`sealbox verify <project>` downloads the ledger and checks it with nothing from the server taken on trust. It rehashes the chain from genesis, confirms no label was drawn twice, replays every evidence update from the revealed scores and recomputes each e value, threshold and decision, then fetches each anchor from Rekor and checks that the logged digest matches the head it claims. Rekor checked the signature against the published anchor key when it accepted the entry. The web notebook runs the chain and anchor check in the browser.
+Everything fits in the Cloudflare free plan. State lives in Durable Objects with SQLite storage, so there is no database to pay for.
 
-## Limits
+```
+cd web && npm install && npm run build
+cd ../service && npm install
+npx wrangler secret put MASTER_KEY
+npx wrangler secret put TOKEN_PEPPER
+npx wrangler secret put ADMIN_KEY
+npx wrangler secret put ANCHOR_KEY
+npx wrangler deploy
+```
 
-* The sealed pool is assumed to be an iid sample of the distribution you care about. Sealbox controls false keeps relative to that pool, not to a shifted deployment.
-* For seed projects the runner is trusted. A dishonest runner can report anything.
-* The ledger is tamper evident, not tamper proof. The operator could rewrite history, but not without breaking either the chain or an anchor that is already public.
-* Labels are spent for good, so a pool supports a finite number of decisions. A project tells you how many fresh labels remain.
+`MASTER_KEY` is 32 random bytes in hex and wraps the key of every suite and workspace. `TOKEN_PEPPER` is any long random string used to hash keys and sessions. `ADMIN_KEY` lets you create workspaces from the command line. `ANCHOR_KEY` is a P256 private key as a JWK and signs verdicts. Set `PUBLIC_URL` in `service/wrangler.jsonc` to your own address.
 
 ## Layout
 
 ```
-service/   Worker, Durable Objects, statistics, ledger, MCP
-python/    client, referee loop, runner, offline verifier, CLI
-web/       the notebook front end
-bench/     covertype agent and the three rule comparison
+service       the API, Durable Objects, statistics and ledger
+web           the app and this site
+python        client, runner, command line, adapters and offline verifier
+sdk-ts        TypeScript client and OpenFeature provider
+integrations  Jira, Teams, Azure DevOps, Salesforce, Google Sheets, Kubernetes
+bench         the comparison above
 ```
 
-Tests run with `npm test` in `service` and `pytest` in `python`.
+Each part has its own tests. `npm test` in `service`, `sdk-ts` and `integrations`, and `pytest` in `python`.
 
-## License
+## Licence
 
 MIT
