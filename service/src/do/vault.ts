@@ -155,6 +155,10 @@ export class Vault extends DurableObject<Env> {
     if (!digest) throw new Fault(409, "nothing_sealed", "Upload labels before closing the seal.");
     if (this.meta("sealed_digest")) throw new Fault(409, "already_sealed", "The seal is closed already.");
     const total = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM examples`).one().n;
+    const max = this.sql.exec<{ m: number }>(`SELECT COALESCE(MAX(id), -1) AS m FROM examples`).one().m;
+    if (max !== total - 1) throw new Fault(422, "ids_not_dense", "Example ids must run from 0 without gaps.");
+    this.setMeta("pool_size", total);
+    this.setMeta("pool_spent", 0);
     this.setMeta("sealed_digest", digest);
     await this.append("labels.sealed", { examples: total, digest });
     return { total };
@@ -237,14 +241,27 @@ export class Vault extends DurableObject<Env> {
     if (size <= 0) throw new Fault(409, "cap_reached", "This candidate has used its evaluation allowance.");
     let items: number[];
     if (cfg.kind === "labels") {
-      const unspent = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM examples WHERE spent_by IS NULL`).one().n;
-      if (unspent < size) throw new Fault(409, "pool_exhausted", "The sealed pool has no fresh labels left.");
+      const total = this.meta<number>("pool_size") ?? 0;
+      const spent = this.meta<number>("pool_spent") ?? 0;
+      if (total - spent < size) throw new Fault(409, "pool_exhausted", "The sealed pool has no fresh labels left.");
       const picked = new Set<number>();
-      while (picked.size < size) {
-        const offset = crypto.getRandomValues(new Uint32Array(1))[0] % unspent;
-        const id = this.sql.exec<{ id: number }>(`SELECT id FROM examples WHERE spent_by IS NULL ORDER BY id LIMIT 1 OFFSET ?`, offset).one().id;
-        picked.add(id);
+      let attempts = 0;
+      while (picked.size < size && attempts < size * 64) {
+        attempts++;
+        const id = crypto.getRandomValues(new Uint32Array(1))[0] % total;
+        if (picked.has(id)) continue;
+        const row = this.sql.exec<{ spent_by: number | null }>(`SELECT spent_by FROM examples WHERE id = ?`, id).toArray()[0];
+        if (row && row.spent_by === null) picked.add(id);
       }
+      if (picked.size < size) {
+        const rest = this.sql
+          .exec<{ id: number }>(`SELECT id FROM examples WHERE spent_by IS NULL LIMIT ?`, size * 4)
+          .toArray()
+          .map((r) => r.id)
+          .filter((id) => !picked.has(id));
+        while (picked.size < size && rest.length) picked.add(rest.splice(crypto.getRandomValues(new Uint32Array(1))[0] % rest.length, 1)[0]);
+      }
+      this.setMeta("pool_spent", spent + picked.size);
       items = [...picked].sort((a, b) => a - b);
       for (const id of items) this.sql.exec(`UPDATE examples SET spent_by = ? WHERE id = ?`, index, id);
     } else {
@@ -263,7 +280,7 @@ export class Vault extends DurableObject<Env> {
     const interval = confidenceSequence(state, cfg.alpha);
     let status: CandidateStatus = "open";
     if (e >= threshold && interval.low > 0) status = "kept";
-    else if (state.n >= cfg.cap) status = "dropped";
+    else if (state.n >= cfg.cap || interval.high <= 0) status = "dropped";
     const now = new Date().toISOString();
     this.sql.exec(
       `UPDATE candidates SET state = ?, status = ?, threshold = ?, decided_at = ? WHERE idx = ?`,
@@ -364,9 +381,8 @@ export class Vault extends DurableObject<Env> {
     const candidates = rows.map((r) => this.view(r, cfg.alpha));
     const tested = candidates.filter((c) => c.index > 0 && c.status !== "open").map((c) => ({ index: c.index, e: c.eValue }));
     const certified = [...onlineEBH(tested, cfg.alpha, cfg.horizon)].sort((a, b) => a - b);
-    const pool = this.sql.exec<{ total: number; unspent: number }>(
-      `SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN spent_by IS NULL THEN 1 ELSE 0 END), 0) AS unspent FROM examples`,
-    ).one();
+    const poolSize = this.meta<number>("pool_size") ?? 0;
+    const pool = { total: poolSize, unspent: poolSize - (this.meta<number>("pool_spent") ?? 0) };
     const head = this.sql.exec<{ seq: number; hash: string }>(`SELECT seq, hash FROM ledger ORDER BY seq DESC LIMIT 1`).toArray()[0] ?? null;
     const { project: _p, ...config } = cfg;
     return { config, incumbent: this.meta<number | null>("incumbent"), candidates, certified, pool, head, anchor: this.meta<AnchorRecord>("anchor") };
