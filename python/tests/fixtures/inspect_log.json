@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "status": "success",
+  "eval": {"task": "refund_policy", "model": "anthropic/claude-sonnet-5-5", "created": "2026-12-01T10:00:00+00:00"},
+  "results": {
+    "total_samples": 3,
+    "completed_samples": 3,
+    "scores": [{"name": "match", "scorer": "match", "metrics": {"accuracy": {"name": "accuracy", "value": 0.6667}, "stderr": {"name": "stderr", "value": 0.3333}}}]
+  },
+  "samples": [
+    {"id": 1, "epoch": 1, "input": "Can I return shoes after 40 days?", "target": "no", "output": {"model": "claude-sonnet-5-5", "choices": [{"message": {"role": "assistant", "content": "no"}, "stop_reason": "stop"}], "completion": "no", "usage": {"input_tokens": 20, "output_tokens": 1, "total_tokens": 21}}, "scores": {"match": {"value": "C", "answer": "no"}}, "total_time": 0.8},
+    {"id": 2, "epoch": 1, "input": [{"role": "user", "content": "Is shipping free over 50?"}], "target": "yes", "output": {"model": "claude-sonnet-5-5", "choices": [{"message": {"role": "assistant", "content": [{"type": "text", "text": "yes"}]}}]}, "scores": {"match": {"value": "C"}}, "total_time": 1.1},
+    {"id": 3, "epoch": 1, "input": "Do gift cards expire?", "target": "no", "output": {"completion": "yes"}, "scores": {"match": {"value": "I"}}}
+  ]
+}

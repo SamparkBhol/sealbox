@@ -1,0 +1,7 @@
+{
+  "results": {
+    "gsm8k": {"alias": "gsm8k", "exact_match,strict-match": 0.42, "exact_match_stderr,strict-match": 0.013, "exact_match,flexible-extract": 0.47, "exact_match_stderr,flexible-extract": 0.014},
+    "hellaswag": {"alias": "hellaswag", "acc,none": 0.61, "acc_stderr,none": 0.005, "acc_norm,none": 0.79}
+  },
+  "config": {"model": "hf", "model_args": "pretrained=demo"}
+}

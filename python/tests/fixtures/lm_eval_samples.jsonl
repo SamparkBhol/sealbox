@@ -1,0 +1,2 @@
+{"doc_id": 0, "doc": {"question": "2+2", "answer": "4"}, "target": "4", "arguments": [["2+2=", {"until": ["\n"]}]], "resps": [["4"]], "filtered_resps": ["4"], "filter": "none", "metrics": ["exact_match"], "doc_hash": "a", "prompt_hash": "b", "target_hash": "c", "exact_match": 1.0}
+{"doc_id": 1, "doc": {"question": "3+5", "answer": "8"}, "target": "8", "arguments": [["3+5=", {"until": ["\n"]}]], "resps": [["9"]], "filtered_resps": ["9"], "filter": "none", "metrics": ["exact_match"], "doc_hash": "d", "prompt_hash": "e", "target_hash": "f", "exact_match": 0.0}

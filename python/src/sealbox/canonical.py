@@ -51,3 +51,11 @@ def canonical(value: object) -> str:
         keys = sorted(value.keys())
         return "{" + ",".join(f"{json.dumps(k, ensure_ascii=False)}:{canonical(value[k])}" for k in keys) + "}"
     raise TypeError(f"cannot serialise {type(value).__name__}")
+
+
+def stringify(value: object) -> str:
+    if isinstance(value, dict):
+        return "{" + ",".join(f"{json.dumps(k, ensure_ascii=False)}:{stringify(v)}" for k, v in value.items()) + "}"
+    if isinstance(value, list):
+        return "[" + ",".join(stringify(v) for v in value) + "]"
+    return canonical(value)

@@ -1,0 +1,17 @@
+{
+  "evalId": "eval-xyz-2026-12-01T10:00:00",
+  "results": {
+    "version": 3,
+    "timestamp": "2026-12-01T10:00:00.000Z",
+    "prompts": [{"raw": "Answer: {{question}}", "label": "short"}],
+    "results": [
+      {"id": "r1", "promptIdx": 0, "testIdx": 0, "prompt": {"raw": "Answer: Where is my refund?", "label": "short"}, "provider": {"id": "openai:gpt-4.1-mini", "label": "baseline"}, "vars": {"question": "Where is my refund?"}, "testCase": {"vars": {"question": "Where is my refund?"}, "assert": [{"type": "contains", "value": "5 days"}]}, "response": {"output": "It takes 5 days.", "tokenUsage": {"total": 30}}, "success": true, "score": 1, "latencyMs": 640, "cost": 0.0002, "namedScores": {"helpful": 0.8}, "gradingResult": {"pass": true, "score": 1, "reason": "All assertions passed"}},
+      {"id": "r2", "promptIdx": 0, "testIdx": 0, "prompt": {"raw": "Answer: Where is my refund?", "label": "short"}, "provider": {"id": "anthropic:messages:claude-haiku-5-5", "label": "candidate"}, "vars": {"question": "Where is my refund?"}, "testCase": {"vars": {"question": "Where is my refund?"}, "assert": [{"type": "contains", "value": "5 days"}]}, "response": {"output": "Refunds arrive within 5 days."}, "success": true, "score": 1, "latencyMs": 410, "cost": 0.0001, "namedScores": {}, "gradingResult": {"pass": true, "score": 1, "reason": "All assertions passed"}},
+      {"id": "r3", "promptIdx": 0, "testIdx": 1, "prompt": {"raw": "Answer: Can I cancel?", "label": "short"}, "provider": {"id": "openai:gpt-4.1-mini", "label": "baseline"}, "vars": {"question": "Can I cancel?"}, "testCase": {"vars": {"question": "Can I cancel?"}, "assert": [{"type": "icontains", "value": "yes"}]}, "response": {"output": "No."}, "success": false, "score": 0, "latencyMs": 500, "namedScores": {}, "gradingResult": {"pass": false, "score": 0, "reason": "Expected output to contain yes"}},
+      {"id": "r4", "promptIdx": 0, "testIdx": 1, "prompt": {"raw": "Answer: Can I cancel?", "label": "short"}, "provider": {"id": "anthropic:messages:claude-haiku-5-5", "label": "candidate"}, "vars": {"question": "Can I cancel?"}, "testCase": {"vars": {"question": "Can I cancel?"}, "assert": [{"type": "icontains", "value": "yes"}]}, "response": {"output": "Yes, any time."}, "success": true, "score": 1, "latencyMs": 380, "namedScores": {}, "gradingResult": {"pass": true, "score": 1, "reason": "All assertions passed"}}
+    ],
+    "stats": {"successes": 3, "failures": 1}
+  },
+  "config": {"description": "refunds"},
+  "shareableUrl": null
+}

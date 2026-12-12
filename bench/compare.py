@@ -12,7 +12,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parents[1] / "python" / "src"))
 
 from agent import Config, fit, propose, splits  # noqa: E402
-from sealbox.stats import Evidence, lond_threshold, to_unit, update  # noqa: E402
+from sealbox.stats import confidence_sequence, e_value, initial_state, lond_threshold, mean_effect, observe  # noqa: E402
 
 ALPHA = 0.05
 STEPS = 60
@@ -44,10 +44,10 @@ def naive(cand, inc, s, state) -> tuple[bool, float]:
 def sequential(cand, inc, s, state) -> tuple[bool, float]:
     diffs = (cand.val == s.y_val).astype(int) - (inc.val == s.y_val).astype(int)
     order = state["rng"].permutation(len(diffs))
-    ev = Evidence()
+    ev = initial_state()
     for d in diffs[order]:
-        ev = update(ev, to_unit(float(d)), ALPHA)
-        if ev.e_value >= 1 / ALPHA:
+        ev = observe(ev, float(d), ALPHA)
+        if e_value(ev) >= 1 / ALPHA:
             return True, float(diffs.mean())
     return False, float(diffs.mean())
 
@@ -55,7 +55,7 @@ def sequential(cand, inc, s, state) -> tuple[bool, float]:
 def sealed(cand, inc, s, state) -> tuple[bool, float]:
     index = state["index"] = state["index"] + 1
     threshold = lond_threshold(ALPHA, index, STEPS, state["keeps"])
-    ev = Evidence()
+    ev = initial_state()
     while ev.n < CAP:
         unspent = np.flatnonzero(~state["spent"])
         draw = state["rng"].choice(unspent, size=BATCH, replace=False)
@@ -63,14 +63,14 @@ def sealed(cand, inc, s, state) -> tuple[bool, float]:
         state["labels"] += BATCH
         for i in sorted(draw):
             d = int(cand.sealed[i] == s.y_sealed[i]) - int(inc.sealed[i] == s.y_sealed[i])
-            ev = update(ev, to_unit(float(d)), ALPHA)
-        low, high = ev.interval(ALPHA)
-        if ev.e_value >= threshold and low > 0:
+            ev = observe(ev, float(d), ALPHA)
+        low, high = confidence_sequence(ev, ALPHA)
+        if e_value(ev) >= threshold and low > 0:
             state["keeps"] += 1
-            return True, ev.effect
+            return True, mean_effect(ev)
         if high <= 0:
             break
-    return False, ev.effect
+    return False, mean_effect(ev)
 
 
 RULES = {"single run on reused validation": naive, "sequential test on reused validation": sequential, "sealbox": sealed}
