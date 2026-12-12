@@ -1,21 +1,20 @@
+import type { Change } from "./do/change";
+import type { Directory } from "./do/directory";
 import type { Gate } from "./do/gate";
-import type { Registry } from "./do/registry";
-import type { Vault } from "./do/vault";
+import type { Suite } from "./do/suite";
+import type { Workspace } from "./do/workspace";
 
 export interface Env {
-  VAULT: DurableObjectNamespace<Vault>;
+  DIRECTORY: DurableObjectNamespace<Directory>;
+  WORKSPACE: DurableObjectNamespace<Workspace>;
+  SUITE: DurableObjectNamespace<Suite>;
+  CHANGE: DurableObjectNamespace<Change>;
   GATE: DurableObjectNamespace<Gate>;
-  REGISTRY: DurableObjectNamespace<Registry>;
   ASSETS: Fetcher;
-  ADMIN_KEY: string;
+  MASTER_KEY: string;
   TOKEN_PEPPER: string;
   ANCHOR_KEY: string;
-}
-
-export type Scope = "owner" | "agent" | "runner";
-
-export interface Principal {
-  tokenId: string;
-  scope: Scope;
-  project: string;
+  ADMIN_KEY: string;
+  PUBLIC_URL: string;
+  ANCHOR?: string;
 }

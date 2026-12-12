@@ -4,6 +4,7 @@
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  "vars": { "PUBLIC_URL": "https://sealbox.sampark-bhol.workers.dev" },
   "assets": {
     "directory": "../web/dist",
     "binding": "ASSETS",
@@ -12,12 +13,16 @@
   },
   "durable_objects": {
     "bindings": [
-      { "name": "VAULT", "class_name": "Vault" },
-      { "name": "GATE", "class_name": "Gate" },
-      { "name": "REGISTRY", "class_name": "Registry" }
+      { "name": "DIRECTORY", "class_name": "Directory" },
+      { "name": "WORKSPACE", "class_name": "Workspace" },
+      { "name": "SUITE", "class_name": "Suite" },
+      { "name": "CHANGE", "class_name": "Change" },
+      { "name": "GATE", "class_name": "Gate" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Vault", "Gate", "Registry"] }],
-  "triggers": { "crons": ["*/30 * * * *"] },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Vault", "Gate", "Registry"] },
+    { "tag": "v2", "new_sqlite_classes": ["Directory", "Workspace", "Suite", "Change"], "deleted_classes": ["Vault", "Registry"] }
+  ],
   "observability": { "enabled": true }
 }

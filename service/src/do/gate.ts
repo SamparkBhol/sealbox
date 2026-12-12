@@ -1,17 +1,15 @@
 import { DurableObject } from "cloudflare:workers";
-import type { Env, Scope } from "../env";
+import type { Env } from "../env";
+import type { ScopeT } from "../domain/schema";
+import { directoryStub } from "./stubs";
 
-interface Grant {
-  tokenId: string;
-  scope: Scope;
-  project: string;
+export interface Grant {
+  kind: "token" | "session";
+  id: string;
+  workspace: string | null;
+  scopes: ScopeT[];
   label: string;
-  revoked: boolean;
-}
-
-interface Bucket {
-  tokens: number;
-  updated: number;
+  user: string | null;
 }
 
 export interface Allowance {
@@ -19,37 +17,52 @@ export interface Allowance {
   perSecond: number;
 }
 
+const TTL = 60_000;
+
 export class Gate extends DurableObject<Env> {
-  async issue(grant: Omit<Grant, "revoked">): Promise<void> {
-    await this.ctx.storage.put("grant", { ...grant, revoked: false });
-  }
+  private grant: Grant | null = null;
+  private loaded = 0;
+  private tokens = -1;
+  private updated = 0;
 
-  async revoke(): Promise<void> {
-    const grant = await this.ctx.storage.get<Grant>("grant");
-    if (grant) await this.ctx.storage.put("grant", { ...grant, revoked: true });
-  }
-
-  private async take(allowance: Allowance, cost: number): Promise<{ allowed: boolean; retryAfter: number; remaining: number }> {
+  private take(allowance: Allowance, cost: number): { allowed: boolean; retryAfter: number; remaining: number } {
     const now = Date.now();
-    const bucket = (await this.ctx.storage.get<Bucket>("bucket")) ?? { tokens: allowance.capacity, updated: now };
-    const refilled = Math.min(allowance.capacity, bucket.tokens + ((now - bucket.updated) / 1000) * allowance.perSecond);
-    if (refilled < cost) {
-      await this.ctx.storage.put("bucket", { tokens: refilled, updated: now });
-      return { allowed: false, retryAfter: Math.ceil((cost - refilled) / allowance.perSecond), remaining: Math.floor(refilled) };
+    if (this.tokens < 0) {
+      this.tokens = allowance.capacity;
+      this.updated = now;
     }
-    await this.ctx.storage.put("bucket", { tokens: refilled - cost, updated: now });
-    return { allowed: true, retryAfter: 0, remaining: Math.floor(refilled - cost) };
+    this.tokens = Math.min(allowance.capacity, this.tokens + ((now - this.updated) / 1000) * allowance.perSecond);
+    this.updated = now;
+    if (this.tokens < cost) return { allowed: false, retryAfter: Math.ceil((cost - this.tokens) / allowance.perSecond), remaining: Math.floor(this.tokens) };
+    this.tokens -= cost;
+    return { allowed: true, retryAfter: 0, remaining: Math.floor(this.tokens) };
   }
 
-  async authorize(allowance: Allowance, cost: number): Promise<
-    { ok: true; grant: Grant; remaining: number } | { ok: false; reason: "unknown" | "revoked" | "limited"; retryAfter?: number }
-  > {
-    const grant = await this.ctx.storage.get<Grant>("grant");
+  private async load(hash: string): Promise<Grant | null> {
+    if (this.grant && Date.now() - this.loaded < TTL) return this.grant;
+    const dir = directoryStub(this.env);
+    const token = await dir.tokenByHash(hash);
+    if (token) {
+      this.grant = token.revoked ? null : { kind: "token", id: token.id, workspace: token.workspace, scopes: token.scopes, label: token.label, user: null };
+    } else {
+      const session = await dir.session(hash);
+      this.grant = session ? { kind: "session", id: hash.slice(0, 12), workspace: null, scopes: [], label: session.name, user: session.user } : null;
+    }
+    this.loaded = Date.now();
+    return this.grant;
+  }
+
+  async authorize(hash: string, allowance: Allowance, cost: number): Promise<{ ok: true; grant: Grant; remaining: number } | { ok: false; reason: "unknown" | "limited"; retryAfter?: number }> {
+    const grant = await this.load(hash);
     if (!grant) return { ok: false, reason: "unknown" };
-    if (grant.revoked) return { ok: false, reason: "revoked" };
-    const taken = await this.take(allowance, cost);
+    const taken = this.take(allowance, cost);
     if (!taken.allowed) return { ok: false, reason: "limited", retryAfter: taken.retryAfter };
     return { ok: true, grant, remaining: taken.remaining };
+  }
+
+  async forget(): Promise<void> {
+    this.grant = null;
+    this.loaded = 0;
   }
 
   async throttle(allowance: Allowance, cost: number): Promise<{ allowed: boolean; retryAfter: number; remaining: number }> {
