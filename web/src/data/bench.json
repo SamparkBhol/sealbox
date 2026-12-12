@@ -1,0 +1,9 @@
+{
+ "alpha": 0.05,
+ "steps": 60,
+ "summary": {
+  "single run on reused validation": {"replications": 1, "keeps": 5, "false_keeps": 0, "runs_with_a_false_keep": 0, "mean_claimed_gain": 0.0695, "mean_real_gain": 0.0571, "mean_labels_spent": 0},
+  "sequential test on reused validation": {"replications": 1, "keeps": 2, "false_keeps": 0, "runs_with_a_false_keep": 0, "mean_claimed_gain": 0.044, "mean_real_gain": 0.0431, "mean_labels_spent": 0},
+  "sealbox": {"replications": 1, "keeps": 2, "false_keeps": 0, "runs_with_a_false_keep": 0, "mean_claimed_gain": 0.044, "mean_real_gain": 0.0431, "mean_labels_spent": 209024}
+ }
+}
