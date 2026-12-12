@@ -1,0 +1,23 @@
+{
+  "name": "sealbox",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/v1/*", "/mcp/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "VAULT", "class_name": "Vault" },
+      { "name": "GATE", "class_name": "Gate" },
+      { "name": "REGISTRY", "class_name": "Registry" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Vault", "Gate", "Registry"] }],
+  "triggers": { "crons": ["*/30 * * * *"] },
+  "observability": { "enabled": true }
+}
