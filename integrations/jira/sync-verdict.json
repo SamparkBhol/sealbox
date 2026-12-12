@@ -1,0 +1,112 @@
+{
+  "cloud": true,
+  "rules": [
+    {
+      "name": "Sealbox: move issues when the verdict is in",
+      "state": "ENABLED",
+      "description": "Every 30 minutes, asks Sealbox for the verdict of each issue in evaluation and moves it to Ready to ship or Rejected.",
+      "canOtherRuleTrigger": false,
+      "notifyOnError": "FIRSTERROR",
+      "actor": { "type": "ACCOUNT_ID", "value": "557058:f58131cb-b67d-43c7-b30d-6b58d40bd077" },
+      "trigger": {
+        "component": "TRIGGER",
+        "schemaVersion": 1,
+        "type": "jira.jql.scheduled",
+        "value": {
+          "schedule": { "rate": 30, "unit": "MINUTES" },
+          "jql": "status = \"In evaluation\" AND \"Sealbox change\" IS NOT EMPTY",
+          "onlyUpdatedIssues": false
+        },
+        "children": [],
+        "conditions": []
+      },
+      "components": [
+        {
+          "component": "ACTION",
+          "schemaVersion": 1,
+          "type": "jira.issue.outgoing.webhook",
+          "value": {
+            "url": "https://sealbox.sampark-bhol.workers.dev/v1/w/your-workspace/gate?jira={{issue.key}}",
+            "method": "GET",
+            "headers": [
+              { "name": "Authorization", "value": "Bearer {{secrets.sealbox}}", "headerSecure": true },
+              { "name": "Accept", "value": "application/json", "headerSecure": false }
+            ],
+            "sendIssue": false,
+            "contentType": "empty",
+            "customBody": "",
+            "responseEnabled": true,
+            "continueOnErrorEnabled": false
+          },
+          "children": [],
+          "conditions": []
+        },
+        {
+          "component": "CONDITION",
+          "schemaVersion": 1,
+          "type": "jira.condition.container.block",
+          "value": null,
+          "children": [
+            {
+              "component": "CONDITION_BLOCK",
+              "schemaVersion": 1,
+              "type": "jira.condition.if.block",
+              "value": { "conditionMatchType": "ALL" },
+              "conditions": [
+                { "component": "CONDITION", "schemaVersion": 1, "type": "jira.comparator.condition", "value": { "first": "{{webResponse.body.verdict}}", "second": "ship", "operator": "EQUALS" } }
+              ],
+              "children": [
+                {
+                  "component": "ACTION",
+                  "schemaVersion": 1,
+                  "type": "jira.issue.transition",
+                  "value": { "operations": [], "advancedFields": null, "sendNotifications": true, "destinationStatus": { "type": "NAME", "value": "Ready to ship" }, "transitionMatch": "" },
+                  "children": [],
+                  "conditions": []
+                },
+                {
+                  "component": "ACTION",
+                  "schemaVersion": 1,
+                  "type": "jira.issue.comment",
+                  "value": { "comment": "Sealbox shows the change is better. {{webResponse.body.arms.reasons.flatten.join(\". \")}}. Evidence: {{webResponse.body.url}}", "publicComment": false, "sendNotifications": true, "addCommentOnce": false },
+                  "children": [],
+                  "conditions": []
+                }
+              ]
+            },
+            {
+              "component": "CONDITION_BLOCK",
+              "schemaVersion": 1,
+              "type": "jira.condition.if.block",
+              "value": { "conditionMatchType": "ALL" },
+              "conditions": [
+                { "component": "CONDITION", "schemaVersion": 1, "type": "jira.comparator.condition", "value": { "first": "{{webResponse.body.verdict}}", "second": "reject", "operator": "EQUALS" } }
+              ],
+              "children": [
+                {
+                  "component": "ACTION",
+                  "schemaVersion": 1,
+                  "type": "jira.issue.transition",
+                  "value": { "operations": [], "advancedFields": null, "sendNotifications": true, "destinationStatus": { "type": "NAME", "value": "Rejected" }, "transitionMatch": "" },
+                  "children": [],
+                  "conditions": []
+                },
+                {
+                  "component": "ACTION",
+                  "schemaVersion": 1,
+                  "type": "jira.issue.comment",
+                  "value": { "comment": "Sealbox shows the change is worse. {{webResponse.body.arms.reasons.flatten.join(\". \")}}. Evidence: {{webResponse.body.url}}", "publicComment": false, "sendNotifications": true, "addCommentOnce": false },
+                  "children": [],
+                  "conditions": []
+                }
+              ]
+            }
+          ],
+          "conditions": []
+        }
+      ],
+      "labels": ["sealbox"],
+      "tags": []
+    }
+  ]
+}

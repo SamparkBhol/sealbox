@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <link rel="stylesheet" href="https://ssl.gstatic.com/docs/script/css/add-ons1.css">
+    <style>
+      body { padding: 12px; }
+      pre { white-space: pre-wrap; word-break: break-word; background: #f8f9fa; padding: 8px; margin: 4px 0 12px; max-height: 220px; overflow: auto; }
+      .choices button { margin: 0 4px 8px 0; }
+      textarea { width: 100%; box-sizing: border-box; }
+      .muted { color: #5f6368; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <div id="empty" hidden>
+      <p>Nothing is waiting for review.</p>
+      <button id="reload">Check again</button>
+    </div>
+    <div id="task" hidden>
+      <p class="muted" id="title"></p>
+      <p><b id="question"></b></p>
+      <pre id="context"></pre>
+      <p class="muted">Left</p>
+      <pre id="left"></pre>
+      <p class="muted">Right</p>
+      <pre id="right"></pre>
+      <textarea id="note" rows="2" placeholder="Why (optional)"></textarea>
+      <div class="choices">
+        <button class="action" data-choice="left">Left is better (1)</button>
+        <button class="action" data-choice="right">Right is better (2)</button>
+        <button data-choice="tie">Neither (3)</button>
+      </div>
+      <p class="muted">You never see which version wrote which answer.</p>
+    </div>
+    <p id="status" role="status"></p>
+    <script>
+      var current = null;
+      var busy = false;
+      var status = document.getElementById('status');
+      function render(item) {
+        current = item;
+        busy = false;
+        document.getElementById('empty').hidden = !!item;
+        document.getElementById('task').hidden = !item;
+        status.textContent = '';
+        if (!item) return;
+        document.getElementById('title').textContent = item.title;
+        document.getElementById('question').textContent = item.question;
+        document.getElementById('context').textContent = item.context;
+        document.getElementById('left').textContent = item.left;
+        document.getElementById('right').textContent = item.right;
+        document.getElementById('note').value = '';
+      }
+      function fail(err) { busy = false; status.textContent = err.message; }
+      function load() { google.script.run.withSuccessHandler(render).withFailureHandler(fail).nextReview(); }
+      function choose(choice) {
+        if (!current || busy) return;
+        busy = true;
+        status.textContent = 'Recording';
+        google.script.run
+          .withSuccessHandler(function (out) { render(out.next); })
+          .withFailureHandler(fail)
+          .recordReview(current.change, current.task, choice, document.getElementById('note').value);
+      }
+      document.querySelectorAll('[data-choice]').forEach(function (b) {
+        b.addEventListener('click', function () { choose(b.getAttribute('data-choice')); });
+      });
+      document.getElementById('reload').addEventListener('click', load);
+      document.addEventListener('keydown', function (e) {
+        if (e.target.tagName === 'TEXTAREA') return;
+        var map = { '1': 'left', '2': 'right', '3': 'tie' };
+        if (map[e.key]) choose(map[e.key]);
+      });
+      load();
+    </script>
+  </body>
+</html>

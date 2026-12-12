@@ -1,0 +1,7 @@
+{
+  "packageDirectories": [{ "path": "force-app", "default": true, "package": "Sealbox", "versionName": "0.4", "versionNumber": "0.4.0.NEXT" }],
+  "name": "sealbox",
+  "namespace": "",
+  "sfdcLoginUrl": "https://login.salesforce.com",
+  "sourceApiVersion": "64.0"
+}

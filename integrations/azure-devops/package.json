@@ -1,0 +1,10 @@
+{
+  "name": "sealbox-azure-devops",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Azure DevOps extension with the Sealbox gate task and service connection",
+  "scripts": {
+    "test": "npm --prefix SealboxGate test",
+    "package": "npm --prefix SealboxGate run build && npm --prefix SealboxGate prune --omit=dev && npx -y tfx-cli extension create --manifest-globs vss-extension.json --output-path dist"
+  }
+}

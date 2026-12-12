@@ -1,0 +1,87 @@
+{
+  "cloud": true,
+  "rules": [
+    {
+      "name": "Sealbox: start a change when an issue is ready for evaluation",
+      "state": "ENABLED",
+      "description": "Creates a Sealbox change for the issue, stores its id on the issue and moves the issue to In evaluation.",
+      "canOtherRuleTrigger": false,
+      "notifyOnError": "FIRSTERROR",
+      "actor": { "type": "ACCOUNT_ID", "value": "557058:f58131cb-b67d-43c7-b30d-6b58d40bd077" },
+      "trigger": {
+        "component": "TRIGGER",
+        "schemaVersion": 1,
+        "type": "jira.issue.event.trigger:transitioned",
+        "value": { "fromStatus": [], "toStatus": [{ "type": "NAME", "value": "Ready for eval" }] },
+        "children": [],
+        "conditions": []
+      },
+      "components": [
+        {
+          "component": "ACTION",
+          "schemaVersion": 1,
+          "type": "jira.issue.outgoing.webhook",
+          "value": {
+            "url": "https://sealbox.sampark-bhol.workers.dev/v1/w/your-workspace/changes",
+            "method": "POST",
+            "headers": [
+              { "name": "Authorization", "value": "Bearer {{secrets.sealbox}}", "headerSecure": true },
+              { "name": "Content-Type", "value": "application/json", "headerSecure": false },
+              { "name": "Idempotency-Key", "value": "jira-{{issue.key}}", "headerSecure": false }
+            ],
+            "sendIssue": false,
+            "contentType": "custom",
+            "customBody": "{\n  \"project\": \"{{issue.project.key.toLowerCase()}}\",\n  \"title\": {{issue.summary.asJsonString}},\n  \"description\": {{issue.description.text.abbreviate(3900).asJsonString}},\n  \"suite\": \"{{issue.Sealbox suite}}\",\n  \"baseline\": { \"name\": {{issue.Sealbox baseline.asJsonString}} },\n  \"candidates\": [{ \"name\": {{issue.Sealbox candidate.asJsonString}} }],\n  \"metrics\": [\n    { \"key\": \"correct\", \"label\": \"Correct answer\", \"source\": \"cases\", \"scorer\": { \"kind\": \"exact\", \"field\": \"answer\" } },\n    { \"key\": \"fast\", \"label\": \"Answer under 2 seconds\", \"source\": \"cases\", \"scorer\": { \"kind\": \"latency\", \"budgetMs\": 2000 } }\n  ],\n  \"policy\": { \"primary\": { \"metric\": \"correct\" }, \"guardrails\": [{ \"metric\": \"fast\", \"margin\": 0.05 }] },\n  \"links\": { \"jira\": \"{{issue.key}}\" }\n}",
+            "responseEnabled": true,
+            "continueOnErrorEnabled": false
+          },
+          "children": [],
+          "conditions": []
+        },
+        {
+          "component": "ACTION",
+          "schemaVersion": 1,
+          "type": "jira.issue.edit",
+          "value": {
+            "operations": [
+              { "field": { "type": "NAME", "value": "Sealbox change" }, "fieldType": "textfield", "type": "SET", "value": "{{webResponse.body.change.config.id}}" }
+            ],
+            "advancedFields": null,
+            "sendNotifications": false
+          },
+          "children": [],
+          "conditions": []
+        },
+        {
+          "component": "ACTION",
+          "schemaVersion": 1,
+          "type": "jira.issue.transition",
+          "value": {
+            "operations": [],
+            "advancedFields": null,
+            "sendNotifications": false,
+            "destinationStatus": { "type": "NAME", "value": "In evaluation" },
+            "transitionMatch": ""
+          },
+          "children": [],
+          "conditions": []
+        },
+        {
+          "component": "ACTION",
+          "schemaVersion": 1,
+          "type": "jira.issue.comment",
+          "value": {
+            "comment": "Sealbox is collecting evidence for {{issue.Sealbox candidate}} against {{issue.Sealbox baseline}}. Change {{webResponse.body.change.config.id}}.",
+            "publicComment": false,
+            "sendNotifications": false,
+            "addCommentOnce": true
+          },
+          "children": [],
+          "conditions": []
+        }
+      ],
+      "labels": ["sealbox"],
+      "tags": []
+    }
+  ]
+}

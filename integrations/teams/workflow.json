@@ -1,0 +1,81 @@
+{
+  "properties": {
+    "displayName": "Post Sealbox decisions to a Teams channel",
+    "description": "Receives Sealbox events on a Teams webhook and posts each Adaptive Card to the chosen channel.",
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": { "defaultValue": {}, "type": "Object" },
+        "$authentication": { "defaultValue": {}, "type": "SecureObject" },
+        "teamId": { "defaultValue": "", "type": "String" },
+        "channelId": { "defaultValue": "", "type": "String" }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Http",
+          "inputs": {
+            "triggerAuthenticationType": "All",
+            "schema": {
+              "type": "object",
+              "required": ["type", "attachments"],
+              "properties": {
+                "type": { "type": "string" },
+                "attachments": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["contentType", "content"],
+                    "properties": {
+                      "contentType": { "type": "string" },
+                      "contentUrl": {},
+                      "content": { "type": "object" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "actions": {
+        "Send_each_adaptive_card": {
+          "type": "Foreach",
+          "foreach": "@triggerBody()?['attachments']",
+          "runAfter": {},
+          "actions": {
+            "Post_card_in_a_chat_or_channel": {
+              "type": "OpenApiConnection",
+              "runAfter": {},
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_teams",
+                  "operationId": "PostCardToConversation",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams"
+                },
+                "parameters": {
+                  "poster": "Flow bot",
+                  "location": "Channel",
+                  "body/recipient/groupId": "@parameters('teamId')",
+                  "body/recipient/channelId": "@parameters('channelId')",
+                  "body/messageBody": "@{items('Send_each_adaptive_card')?['content']}"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            }
+          }
+        }
+      }
+    },
+    "connectionReferences": {
+      "shared_teams": {
+        "connectionName": "",
+        "source": "Invoker",
+        "id": "/providers/Microsoft.PowerApps/apis/shared_teams",
+        "tier": "NotSpecified"
+      }
+    }
+  },
+  "schemaVersion": "1.0.0.0"
+}

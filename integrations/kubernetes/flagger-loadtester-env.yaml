@@ -1,0 +1,18 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flagger-loadtester
+  namespace: prod
+spec:
+  template:
+    spec:
+      containers:
+        - name: loadtester
+          env:
+            - name: SEALBOX_URL
+              value: https://sealbox.sampark-bhol.workers.dev
+            - name: SEALBOX_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: sealbox
+                  key: access-key

@@ -1,0 +1,43 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: support-bot
+  annotations:
+    sealbox.dev/change: chg_826ae31c9846f8d409b8
+spec:
+  replicas: 5
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: support-bot
+  template:
+    metadata:
+      labels:
+        app: support-bot
+    spec:
+      containers:
+        - name: support-bot
+          image: ghcr.io/acme/support-bot:2026-12-12
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SEALBOX_FLAG
+              value: support_bot_prompt
+  strategy:
+    canary:
+      steps:
+        - setWeight: 10
+        - pause: { duration: 10m }
+        - setWeight: 50
+        - analysis:
+            templates:
+              - templateName: sealbox-gate
+                clusterScope: true
+            args:
+              - name: workspace
+                value: acme
+              - name: change
+                valueFrom:
+                  fieldRef:
+                    fieldPath: metadata.annotations['sealbox.dev/change']
+        - setWeight: 100

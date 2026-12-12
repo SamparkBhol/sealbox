@@ -1,0 +1,54 @@
+{
+  "manifestVersion": 1,
+  "id": "sealbox-gate",
+  "publisher": "sealbox",
+  "version": "0.4.0",
+  "name": "Sealbox gate",
+  "description": "Hold a release until Sealbox has shown the change is better on sealed cases, benchmark runs, live traffic or blind reviews.",
+  "public": false,
+  "categories": ["Azure Pipelines"],
+  "tags": ["release gate", "evaluation", "experiments", "llm"],
+  "targets": [{ "id": "Microsoft.VisualStudio.Services" }],
+  "icons": { "default": "images/icon.png" },
+  "repository": { "type": "git", "uri": "https://github.com/SamparkBhol/sealbox" },
+  "links": { "support": { "uri": "https://github.com/SamparkBhol/sealbox/issues" } },
+  "files": [
+    { "path": "SealboxGate/task.json" },
+    { "path": "SealboxGate/dist/src" },
+    { "path": "SealboxGate/node_modules" },
+    { "path": "images", "addressable": true }
+  ],
+  "contributions": [
+    {
+      "id": "sealbox-gate-task",
+      "type": "ms.vss-distributed-task.task",
+      "targets": ["ms.vss-distributed-task.tasks"],
+      "properties": { "name": "SealboxGate" }
+    },
+    {
+      "id": "sealbox-connection",
+      "type": "ms.vss-endpoint.service-endpoint-type",
+      "targets": ["ms.vss-endpoint.endpoint-types"],
+      "properties": {
+        "name": "sealbox",
+        "displayName": "Sealbox",
+        "url": { "displayName": "Address", "value": "https://sealbox.sampark-bhol.workers.dev", "helpText": "The Sealbox address your workspace lives on." },
+        "authenticationSchemes": [
+          {
+            "type": "ms.vss-endpoint.endpoint-auth-scheme-token",
+            "inputDescriptors": [
+              {
+                "id": "apitoken",
+                "name": "Access key",
+                "description": "A workspace access key with the read scope.",
+                "inputMode": "passwordbox",
+                "isConfidential": true,
+                "validation": { "isRequired": true, "dataType": "string", "maxLength": 80 }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "workspaceUrl": {
+    "placeholder": "https://sealbox.sampark-bhol.workers.dev/v1/w/your-workspace",
+    "meaning": "Replace your-workspace with your workspace slug in every Send web request URL after importing"
+  },
+  "secrets": {
+    "secrets.sealbox": {
+      "meaning": "Automation secret holding a Sealbox access key. Use a key with write scope for the start rule and read scope for the sync rule",
+      "example": "sbx_0123456789abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  "fields": {
+    "Sealbox change": {
+      "type": "Short text",
+      "meaning": "Filled by the start rule with the change id"
+    },
+    "Sealbox suite": {
+      "type": "Short text",
+      "meaning": "Slug of the sealed suite the change is judged on"
+    },
+    "Sealbox baseline": {
+      "type": "Short text",
+      "meaning": "Name of the version in production today"
+    },
+    "Sealbox candidate": {
+      "type": "Short text",
+      "meaning": "Name of the version being proposed"
+    }
+  },
+  "statuses": {
+    "Ready for eval": "Moving an issue here starts a change",
+    "In evaluation": "Issues waiting for a verdict",
+    "Ready to ship": "Set when Sealbox shows the change is better",
+    "Rejected": "Set when Sealbox shows the change is worse"
+  },
+  "smartValues": {
+    "issue.key": {
+      "meaning": "Issue key, sent as links.jira so the gate can find the change",
+      "example": "SUP-42"
+    },
+    "issue.project.key.toLowerCase()": {
+      "meaning": "Jira project key in lower case, used as the Sealbox project slug",
+      "example": "sup"
+    },
+    "issue.summary.asJsonString": {
+      "meaning": "Issue summary as a quoted JSON string",
+      "example": "\"Shorter refund answers\""
+    },
+    "issue.description.text.abbreviate(3900).asJsonString": {
+      "meaning": "Plain text of the description, trimmed to fit",
+      "example": "\"Cut the refund prompt to the three facts agents need.\""
+    },
+    "issue.Sealbox suite": {
+      "meaning": "Suite slug from the custom field",
+      "example": "tickets"
+    },
+    "issue.Sealbox baseline": {
+      "meaning": "Baseline name for comments",
+      "example": "prompt v12"
+    },
+    "issue.Sealbox candidate": {
+      "meaning": "Candidate name for comments",
+      "example": "prompt v13"
+    },
+    "issue.Sealbox baseline.asJsonString": {
+      "meaning": "Baseline name as a quoted JSON string",
+      "example": "\"prompt v12\""
+    },
+    "issue.Sealbox candidate.asJsonString": {
+      "meaning": "Candidate name as a quoted JSON string",
+      "example": "\"prompt v13\""
+    },
+    "secrets.sealbox": {
+      "meaning": "Access key, sent only in the Authorization header",
+      "example": "sbx_0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
+    "webResponse.status": {
+      "meaning": "HTTP status of the last web request",
+      "example": "201"
+    },
+    "webResponse.body.change.config.id": {
+      "meaning": "Id of the change the start rule created",
+      "example": "chg_826ae31c9846f8d409b8"
+    },
+    "webResponse.body.verdict": {
+      "meaning": "ship, reject, hold or running",
+      "example": "ship"
+    },
+    "webResponse.body.url": {
+      "meaning": "Link to the evidence for the change",
+      "example": "https://sealbox.sampark-bhol.workers.dev/w/acme/c/chg_826ae31c9846f8d409b8"
+    },
+    "webResponse.body.arms.reasons.flatten.join(\". \")": {
+      "meaning": "Every reason the decision rests on, joined",
+      "example": "shown that correct improves. shown that fast does not drop more than 5.0 points"
+    }
+  }
+}

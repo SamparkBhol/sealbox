@@ -1,0 +1,32 @@
+apiVersion: flagger.app/v1beta1
+kind: Canary
+metadata:
+  name: support-bot
+  namespace: prod
+  annotations:
+    sealbox.dev/change: chg_826ae31c9846f8d409b8
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: support-bot
+  service:
+    port: 8080
+  analysis:
+    interval: 1m
+    threshold: 5
+    maxWeight: 50
+    stepWeight: 10
+    metrics:
+      - name: request-success-rate
+        thresholdRange:
+          min: 99
+        interval: 1m
+    webhooks:
+      - name: sealbox-gate
+        type: confirm-promotion
+        url: http://flagger-loadtester.prod/
+        timeout: 30s
+        metadata:
+          type: bash
+          cmd: "curl -sf -o /dev/null -H \"Authorization: Bearer $SEALBOX_KEY\" \"$SEALBOX_URL/v1/w/acme/gate?change=chg_826ae31c9846f8d409b8&format=status\""

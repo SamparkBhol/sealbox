@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <link rel="stylesheet" href="https://ssl.gstatic.com/docs/script/css/add-ons1.css">
+    <style>
+      body { padding: 12px; }
+      label { display: block; margin-top: 12px; }
+      input { width: 100%; box-sizing: border-box; }
+      .note { color: #5f6368; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <form id="settings">
+      <label for="url">Sealbox address</label>
+      <input id="url" name="url" type="url" required>
+      <label for="workspace">Workspace</label>
+      <input id="workspace" name="workspace" required pattern="[a-z0-9][a-z0-9-]{1,39}">
+      <label for="sheetKey">Sheet key</label>
+      <input id="sheetKey" name="sheetKey" type="password" autocomplete="off">
+      <p class="note" id="sheetKeyNote">A key with read scope. Everyone who edits this sheet uses it for SEALBOX_VERDICT.</p>
+      <label for="userKey">Your key</label>
+      <input id="userKey" name="userKey" type="password" autocomplete="off">
+      <p class="note" id="userKeyNote">Only you can use it. Needs cases scope to send rows and review scope to record reviews.</p>
+      <div class="block">
+        <button class="action" type="submit">Save</button>
+      </div>
+      <p id="status" role="status"></p>
+    </form>
+    <script>
+      var form = document.getElementById('settings');
+      var status = document.getElementById('status');
+      function show(view) {
+        form.url.value = view.url;
+        form.workspace.value = view.workspace;
+        form.sheetKey.placeholder = view.hasSheetKey ? 'Saved. Leave empty to keep it' : '';
+        form.userKey.placeholder = view.hasUserKey ? 'Saved. Leave empty to keep it' : '';
+      }
+      google.script.run.withSuccessHandler(show).settingsView();
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        status.textContent = 'Saving';
+        google.script.run
+          .withSuccessHandler(function (view) { show(view); form.sheetKey.value = ''; form.userKey.value = ''; status.textContent = 'Saved'; })
+          .withFailureHandler(function (err) { status.textContent = err.message; })
+          .saveSettings({ url: form.url.value, workspace: form.workspace.value, sheetKey: form.sheetKey.value, userKey: form.userKey.value });
+      });
+    </script>
+  </body>
+</html>

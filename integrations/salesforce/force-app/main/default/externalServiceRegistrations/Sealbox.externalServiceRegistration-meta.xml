@@ -1,0 +1,507 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ExternalServiceRegistration xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Sealbox verdicts and blind reviews</description>
+    <label>Sealbox</label>
+    <namedCredentialReference>Sealbox</namedCredentialReference>
+    <operations>
+        <active>true</active>
+        <name>getgate</name>
+    </operations>
+    <operations>
+        <active>true</active>
+        <name>listchanges</name>
+    </operations>
+    <operations>
+        <active>true</active>
+        <name>getchange</name>
+    </operations>
+    <operations>
+        <active>true</active>
+        <name>nextreview</name>
+    </operations>
+    <operations>
+        <active>true</active>
+        <name>recordreview</name>
+    </operations>
+    <registrationProviderType>Custom</registrationProviderType>
+    <schema>{
+  &quot;openapi&quot;: &quot;3.0.3&quot;,
+  &quot;info&quot;: {
+    &quot;title&quot;: &quot;Sealbox&quot;,
+    &quot;version&quot;: &quot;1.0.0&quot;,
+    &quot;description&quot;: &quot;Verdicts and blind reviews for one Sealbox workspace. The named credential URL holds the workspace.&quot;
+  },
+  &quot;servers&quot;: [
+    {
+      &quot;url&quot;: &quot;https://sealbox.sampark-bhol.workers.dev/v1/w/{workspace}&quot;,
+      &quot;variables&quot;: {
+        &quot;workspace&quot;: {
+          &quot;default&quot;: &quot;your-workspace&quot;
+        }
+      }
+    }
+  ],
+  &quot;paths&quot;: {
+    &quot;/gate&quot;: {
+      &quot;get&quot;: {
+        &quot;operationId&quot;: &quot;getGate&quot;,
+        &quot;summary&quot;: &quot;Ship or not for a change, in a shape pipelines and rollout controllers understand&quot;,
+        &quot;parameters&quot;: [
+          {
+            &quot;name&quot;: &quot;change&quot;,
+            &quot;in&quot;: &quot;query&quot;,
+            &quot;required&quot;: false,
+            &quot;description&quot;: &quot;Change id&quot;,
+            &quot;schema&quot;: {
+              &quot;type&quot;: &quot;string&quot;
+            }
+          },
+          {
+            &quot;name&quot;: &quot;jira&quot;,
+            &quot;in&quot;: &quot;query&quot;,
+            &quot;required&quot;: false,
+            &quot;description&quot;: &quot;Jira issue key linked to the change&quot;,
+            &quot;schema&quot;: {
+              &quot;type&quot;: &quot;string&quot;
+            }
+          }
+        ],
+        &quot;responses&quot;: {
+          &quot;200&quot;: {
+            &quot;description&quot;: &quot;OK&quot;,
+            &quot;content&quot;: {
+              &quot;application/json&quot;: {
+                &quot;schema&quot;: {
+                  &quot;$ref&quot;: &quot;#/components/schemas/Gate&quot;
+                }
+              }
+            }
+          },
+          &quot;default&quot;: {
+            &quot;description&quot;: &quot;Error&quot;,
+            &quot;content&quot;: {
+              &quot;application/json&quot;: {
+                &quot;schema&quot;: {
+                  &quot;$ref&quot;: &quot;#/components/schemas/Error&quot;
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    &quot;/changes&quot;: {
+      &quot;get&quot;: {
+        &quot;operationId&quot;: &quot;listChanges&quot;,
+        &quot;summary&quot;: &quot;List changes&quot;,
+        &quot;parameters&quot;: [
+          {
+            &quot;name&quot;: &quot;project&quot;,
+            &quot;in&quot;: &quot;query&quot;,
+            &quot;required&quot;: false,
+            &quot;description&quot;: &quot;Project slug&quot;,
+            &quot;schema&quot;: {
+              &quot;type&quot;: &quot;string&quot;
+            }
+          },
+          {
+            &quot;name&quot;: &quot;status&quot;,
+            &quot;in&quot;: &quot;query&quot;,
+            &quot;required&quot;: false,
+            &quot;description&quot;: &quot;running or decided&quot;,
+            &quot;schema&quot;: {
+              &quot;type&quot;: &quot;string&quot;
+            }
+          }
+        ],
+        &quot;responses&quot;: {
+          &quot;200&quot;: {
+            &quot;description&quot;: &quot;OK&quot;,
+            &quot;content&quot;: {
+              &quot;application/json&quot;: {
+                &quot;schema&quot;: {
+                  &quot;$ref&quot;: &quot;#/components/schemas/ChangeList&quot;
+                }
+              }
+            }
+          },
+          &quot;default&quot;: {
+            &quot;description&quot;: &quot;Error&quot;,
+            &quot;content&quot;: {
+              &quot;application/json&quot;: {
+                &quot;schema&quot;: {
+                  &quot;$ref&quot;: &quot;#/components/schemas/Error&quot;
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    &quot;/changes/{change}&quot;: {
+      &quot;get&quot;: {
+        &quot;operationId&quot;: &quot;getChange&quot;,
+        &quot;summary&quot;: &quot;A change, its arms and the live verdict&quot;,
+        &quot;parameters&quot;: [
+          {
+            &quot;name&quot;: &quot;change&quot;,
+            &quot;in&quot;: &quot;path&quot;,
+            &quot;required&quot;: true,
+            &quot;schema&quot;: {
+              &quot;type&quot;: &quot;string&quot;
+            }
+          }
+        ],
+        &quot;responses&quot;: {
+          &quot;200&quot;: {
+            &quot;description&quot;: &quot;OK&quot;,
+            &quot;content&quot;: {
+              &quot;application/json&quot;: {
+                &quot;schema&quot;: {
+                  &quot;$ref&quot;: &quot;#/components/schemas/ChangeEnvelope&quot;
+                }
+              }
+            }
+          },
+          &quot;default&quot;: {
+            &quot;description&quot;: &quot;Error&quot;,
+            &quot;content&quot;: {
+              &quot;application/json&quot;: {
+                &quot;schema&quot;: {
+                  &quot;$ref&quot;: &quot;#/components/schemas/Error&quot;
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    &quot;/reviews/next&quot;: {
+      &quot;get&quot;: {
+        &quot;operationId&quot;: &quot;nextReview&quot;,
+        &quot;summary&quot;: &quot;The next blind review waiting for you&quot;,
+        &quot;responses&quot;: {
+          &quot;200&quot;: {
+            &quot;description&quot;: &quot;OK&quot;,
+            &quot;content&quot;: {
+              &quot;application/json&quot;: {
+                &quot;schema&quot;: {
+                  &quot;$ref&quot;: &quot;#/components/schemas/Waiting&quot;
+                }
+              }
+            }
+          },
+          &quot;default&quot;: {
+            &quot;description&quot;: &quot;Error&quot;,
+            &quot;content&quot;: {
+              &quot;application/json&quot;: {
+                &quot;schema&quot;: {
+                  &quot;$ref&quot;: &quot;#/components/schemas/Error&quot;
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    &quot;/changes/{change}/tasks/{task}&quot;: {
+      &quot;post&quot;: {
+        &quot;operationId&quot;: &quot;recordReview&quot;,
+        &quot;summary&quot;: &quot;Record a blind review&quot;,
+        &quot;parameters&quot;: [
+          {
+            &quot;name&quot;: &quot;change&quot;,
+            &quot;in&quot;: &quot;path&quot;,
+            &quot;required&quot;: true,
+            &quot;schema&quot;: {
+              &quot;type&quot;: &quot;string&quot;
+            }
+          },
+          {
+            &quot;name&quot;: &quot;task&quot;,
+            &quot;in&quot;: &quot;path&quot;,
+            &quot;required&quot;: true,
+            &quot;schema&quot;: {
+              &quot;type&quot;: &quot;string&quot;
+            }
+          }
+        ],
+        &quot;requestBody&quot;: {
+          &quot;required&quot;: true,
+          &quot;content&quot;: {
+            &quot;application/json&quot;: {
+              &quot;schema&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/ReviewChoice&quot;
+              }
+            }
+          }
+        },
+        &quot;responses&quot;: {
+          &quot;200&quot;: {
+            &quot;description&quot;: &quot;OK&quot;,
+            &quot;content&quot;: {
+              &quot;application/json&quot;: {
+                &quot;schema&quot;: {
+                  &quot;$ref&quot;: &quot;#/components/schemas/ChangeEnvelope&quot;
+                }
+              }
+            }
+          },
+          &quot;default&quot;: {
+            &quot;description&quot;: &quot;Error&quot;,
+            &quot;content&quot;: {
+              &quot;application/json&quot;: {
+                &quot;schema&quot;: {
+                  &quot;$ref&quot;: &quot;#/components/schemas/Error&quot;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  &quot;components&quot;: {
+    &quot;schemas&quot;: {
+      &quot;GateArm&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;properties&quot;: {
+          &quot;arm&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;name&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;decision&quot;: {
+            &quot;type&quot;: &quot;string&quot;,
+            &quot;enum&quot;: [
+              &quot;running&quot;,
+              &quot;ship&quot;,
+              &quot;reject&quot;,
+              &quot;hold&quot;
+            ]
+          },
+          &quot;reasons&quot;: {
+            &quot;type&quot;: &quot;array&quot;,
+            &quot;items&quot;: {
+              &quot;type&quot;: &quot;string&quot;
+            }
+          }
+        }
+      },
+      &quot;Gate&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;properties&quot;: {
+          &quot;change&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;verdict&quot;: {
+            &quot;type&quot;: &quot;string&quot;,
+            &quot;enum&quot;: [
+              &quot;running&quot;,
+              &quot;ship&quot;,
+              &quot;reject&quot;,
+              &quot;hold&quot;
+            ]
+          },
+          &quot;ship&quot;: {
+            &quot;type&quot;: &quot;boolean&quot;
+          },
+          &quot;done&quot;: {
+            &quot;type&quot;: &quot;boolean&quot;
+          },
+          &quot;url&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;arms&quot;: {
+            &quot;type&quot;: &quot;array&quot;,
+            &quot;items&quot;: {
+              &quot;$ref&quot;: &quot;#/components/schemas/GateArm&quot;
+            }
+          }
+        }
+      },
+      &quot;ChangeRow&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;properties&quot;: {
+          &quot;id&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;project&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;index&quot;: {
+            &quot;type&quot;: &quot;integer&quot;
+          },
+          &quot;title&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;status&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;outcome&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;createdBy&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;createdAt&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;decidedAt&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          }
+        }
+      },
+      &quot;ChangeList&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;properties&quot;: {
+          &quot;changes&quot;: {
+            &quot;type&quot;: &quot;array&quot;,
+            &quot;items&quot;: {
+              &quot;$ref&quot;: &quot;#/components/schemas/ChangeRow&quot;
+            }
+          }
+        }
+      },
+      &quot;ArmView&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;properties&quot;: {
+          &quot;arm&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;name&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;ref&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;decision&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;decidedAt&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;weight&quot;: {
+            &quot;type&quot;: &quot;number&quot;
+          }
+        }
+      },
+      &quot;ChangeView&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;properties&quot;: {
+          &quot;status&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;threshold&quot;: {
+            &quot;type&quot;: &quot;number&quot;
+          },
+          &quot;openTasks&quot;: {
+            &quot;type&quot;: &quot;integer&quot;
+          },
+          &quot;arms&quot;: {
+            &quot;type&quot;: &quot;array&quot;,
+            &quot;items&quot;: {
+              &quot;$ref&quot;: &quot;#/components/schemas/ArmView&quot;
+            }
+          }
+        }
+      },
+      &quot;ChangeEnvelope&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;properties&quot;: {
+          &quot;change&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ChangeView&quot;
+          }
+        }
+      },
+      &quot;Task&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;properties&quot;: {
+          &quot;id&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;question&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;context&quot;: {
+            &quot;type&quot;: &quot;object&quot;
+          },
+          &quot;left&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;right&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          }
+        }
+      },
+      &quot;Waiting&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;properties&quot;: {
+          &quot;change&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;id&quot;: {
+                &quot;type&quot;: &quot;string&quot;
+              },
+              &quot;title&quot;: {
+                &quot;type&quot;: &quot;string&quot;
+              },
+              &quot;project&quot;: {
+                &quot;type&quot;: &quot;string&quot;
+              }
+            }
+          },
+          &quot;task&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/Task&quot;
+          }
+        }
+      },
+      &quot;ReviewChoice&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;required&quot;: [
+          &quot;choice&quot;
+        ],
+        &quot;properties&quot;: {
+          &quot;choice&quot;: {
+            &quot;type&quot;: &quot;string&quot;,
+            &quot;enum&quot;: [
+              &quot;left&quot;,
+              &quot;right&quot;,
+              &quot;tie&quot;
+            ]
+          },
+          &quot;note&quot;: {
+            &quot;type&quot;: &quot;string&quot;,
+            &quot;maxLength&quot;: 1000
+          }
+        }
+      },
+      &quot;Error&quot;: {
+        &quot;type&quot;: &quot;object&quot;,
+        &quot;properties&quot;: {
+          &quot;error&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;code&quot;: {
+                &quot;type&quot;: &quot;string&quot;
+              },
+              &quot;message&quot;: {
+                &quot;type&quot;: &quot;string&quot;
+              },
+              &quot;requestId&quot;: {
+                &quot;type&quot;: &quot;string&quot;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}</schema>
+    <schemaType>OpenApi3</schemaType>
+    <schemaUploadFileExtension>json</schemaUploadFileExtension>
+    <schemaUploadFileName>sealbox</schemaUploadFileName>
+    <status>Complete</status>
+    <systemVersion>3</systemVersion>
+</ExternalServiceRegistration>

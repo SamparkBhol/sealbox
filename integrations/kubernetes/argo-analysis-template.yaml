@@ -1,0 +1,36 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ClusterAnalysisTemplate
+metadata:
+  name: sealbox-gate
+spec:
+  args:
+    - name: workspace
+    - name: change
+    - name: sealbox-url
+      value: https://sealbox.sampark-bhol.workers.dev
+    - name: sealbox-key
+      valueFrom:
+        secretKeyRef:
+          name: sealbox
+          key: access-key
+  metrics:
+    - name: sealbox-verdict
+      interval: 2m
+      count: 90
+      consecutiveSuccessLimit: 1
+      failureLimit: 0
+      inconclusiveLimit: 89
+      consecutiveErrorLimit: 5
+      successCondition: result == "ship"
+      failureCondition: result == "reject" || result == "hold"
+      provider:
+        web:
+          method: GET
+          url: "{{args.sealbox-url}}/v1/w/{{args.workspace}}/gate?change={{args.change}}"
+          headers:
+            - key: Authorization
+              value: "Bearer {{args.sealbox-key}}"
+            - key: Accept
+              value: application/json
+          timeoutSeconds: 20
+          jsonPath: "{$.verdict}"

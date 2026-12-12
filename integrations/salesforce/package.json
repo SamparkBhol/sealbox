@@ -1,0 +1,12 @@
+{
+  "name": "sealbox-salesforce",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Sealbox verdicts and blind reviews inside Salesforce",
+  "scripts": {
+    "test": "sfdx-lwc-jest"
+  },
+  "devDependencies": {
+    "@salesforce/sfdx-lwc-jest": "^7.0.1"
+  }
+}

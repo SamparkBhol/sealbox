@@ -1,0 +1,28 @@
+<template>
+    <lightning-card title="Sealbox verdict" icon-name="custom:custom63">
+        <lightning-button-icon slot="actions" icon-name="utility:refresh" alternative-text="Check again" onclick={handleRefresh}></lightning-button-icon>
+        <div class="slds-p-horizontal_medium">
+            <template lwc:if={loading}>
+                <lightning-spinner alternative-text="Checking Sealbox" size="small"></lightning-spinner>
+            </template>
+            <template lwc:if={error}>
+                <p class="error slds-text-color_error">{error}</p>
+            </template>
+            <template lwc:if={empty}>
+                <p class="empty">Link a change by filling the Sealbox change field with a change id or Jira key.</p>
+            </template>
+            <template lwc:if={result}>
+                <p><span class={badgeClass}>{title}</span></p>
+                <ul class="slds-m-top_small">
+                    <template for:each={arms} for:item="arm">
+                        <li key={arm.key} class="arm slds-m-bottom_x-small">
+                            <p class="slds-text-title_bold">{arm.label}: {arm.decision}</p>
+                            <p class="slds-text-body_small">{arm.why}</p>
+                        </li>
+                    </template>
+                </ul>
+                <a class="open" href={result.url} target="_blank" rel="noopener">Open the evidence in Sealbox</a>
+            </template>
+        </div>
+    </lightning-card>
+</template>

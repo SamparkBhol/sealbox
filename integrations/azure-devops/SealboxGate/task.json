@@ -1,0 +1,45 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Microsoft/azure-pipelines-task-lib/master/tasks.schema.json",
+  "id": "3f6d8e1a-5b2c-4c7e-9a41-7d2f0c8b6e15",
+  "name": "SealboxGate",
+  "friendlyName": "Sealbox gate",
+  "description": "Continue only when Sealbox has shown the change is better",
+  "helpMarkDown": "Reads the Sealbox verdict for a change or a linked Jira issue and passes, warns or fails the stage.",
+  "category": "Deploy",
+  "author": "Sampark Bhol",
+  "version": { "Major": 0, "Minor": 4, "Patch": 0 },
+  "instanceNameFormat": "Sealbox gate $(change)$(jira)",
+  "minimumAgentVersion": "3.232.1",
+  "groups": [{ "name": "advanced", "displayName": "Advanced", "isExpanded": false }],
+  "inputs": [
+    { "name": "connection", "type": "connectedService:sealbox", "label": "Sealbox connection", "required": false, "helpMarkDown": "Service connection holding the Sealbox address and an access key with read scope." },
+    { "name": "url", "type": "string", "label": "Sealbox address", "defaultValue": "", "required": false, "helpMarkDown": "Used when no service connection is chosen." },
+    { "name": "key", "type": "string", "label": "Access key", "defaultValue": "", "required": false, "helpMarkDown": "Reference a secret variable such as $(SEALBOX_KEY). Used when no service connection is chosen." },
+    { "name": "workspace", "type": "string", "label": "Workspace", "required": true },
+    { "name": "change", "type": "string", "label": "Change id", "defaultValue": "", "required": false },
+    { "name": "jira", "type": "string", "label": "Jira issue key", "defaultValue": "", "required": false, "helpMarkDown": "Find the change through the Jira issue linked to it." },
+    {
+      "name": "failOn",
+      "type": "pickList",
+      "label": "Fail the stage when",
+      "defaultValue": "notShip",
+      "required": true,
+      "options": { "notShip": "The change is not proven better yet", "reject": "The change is shown to be worse" }
+    },
+    { "name": "waitMinutes", "type": "int", "label": "Wait for a verdict (minutes)", "defaultValue": "0", "required": false, "groupName": "advanced" },
+    { "name": "pollSeconds", "type": "int", "label": "Check every (seconds)", "defaultValue": "30", "required": false, "groupName": "advanced" }
+  ],
+  "outputVariables": [
+    { "name": "SEALBOX_VERDICT", "description": "ship, reject, hold or running" },
+    { "name": "SEALBOX_SHIP", "description": "true when the change may ship" },
+    { "name": "SEALBOX_CHANGE", "description": "The change id" },
+    { "name": "SEALBOX_URL", "description": "Link to the change" }
+  ],
+  "execution": {
+    "Node20_1": { "target": "dist/src/index.js", "argumentFormat": "" }
+  },
+  "messages": {
+    "NoTarget": "Set either change or jira.",
+    "NoAddress": "Choose a Sealbox connection or set url and key."
+  }
+}

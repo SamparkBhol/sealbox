@@ -1,0 +1,19 @@
+{
+  "name": "sealbox-gate-task",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Azure Pipelines task that stops a release unless Sealbox has shown the change is better",
+  "license": "Apache-2.0",
+  "main": "index.js",
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "tsc -p . && node --test dist/tests/gate.test.js"
+  },
+  "dependencies": {
+    "azure-pipelines-task-lib": "^5.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "typescript": "^5.9.3"
+  }
+}
