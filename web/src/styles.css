@@ -498,3 +498,38 @@ footer {
     stroke-dashoffset: 0;
   }
 }
+
+.figure {
+  margin: 0;
+}
+
+.figure figcaption {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--pencil);
+  margin-top: 0.4rem;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  font-family: var(--hand);
+  font-size: 1.05rem;
+  color: var(--ink);
+  margin-bottom: 0.5rem;
+}
+
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--ink);
+}
+
+.swatch.hatched {
+  margin-left: 0.6rem;
+  border-color: var(--hatch);
+  background: repeating-linear-gradient(45deg, var(--hatch) 0 2px, transparent 2px 5px);
+}

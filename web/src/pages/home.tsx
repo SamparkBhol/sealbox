@@ -35,13 +35,17 @@ export function Home() {
           </div>
           <span className="margin-note">no peeking, no reruns, no quiet retries</span>
         </div>
-        <div className="frame blue">
+        <figure className="frame blue figure">
           <ClaimChart rules={rules} />
-          <p className="muted">
-            {bench.steps} proposals per run on covertype, {naive.replications} runs per rule. Single run kept {naive.keeps} changes, {naive.false_keeps} of them no
-            better on held out rows. Sealbox kept {sealed.keeps}, none of them false, and its claims came closest to the truth.
-          </p>
-        </div>
+          <figcaption>
+            <span className="legend">
+              <i className="swatch" /> what the loop reported
+              <i className="swatch hatched" /> what held up on 100,000 untouched rows
+            </span>
+            {bench.steps} proposals per run on covertype, {naive.replications} runs per rule. Single run kept {naive.keeps} changes, {naive.false_keeps} of them no better
+            on held out rows. Sealbox kept {sealed.keeps}, none of them false, and its claims came closest to the truth.
+          </figcaption>
+        </figure>
       </section>
 
       <section>

@@ -150,10 +150,10 @@ export interface RuleResult {
 
 export function ClaimChart({ rules }: { rules: RuleResult[] }) {
   const w = 520;
-  const h = 330;
+  const h = 300;
   const shapes = useMemo(() => {
     const max = Math.max(...rules.flatMap((r) => [r.claimed, r.real]), 0.01) * 1.15;
-    const y = scale([0, max], [h - 70, 30]);
+    const y = scale([0, max], [h - 40, 30]);
     const slot = (w - 40) / rules.length;
     return rules.map((r, i) => {
       const x0 = 30 + i * slot + slot * 0.16;
@@ -190,9 +190,6 @@ export function ClaimChart({ rules }: { rules: RuleResult[] }) {
           </text>
         </g>
       ))}
-      <text x={30} y={h - 10} fontSize="14" style={{ fill: "var(--pencil)" }}>
-        plain bar is what the loop reported, hatched bar is what held up on 100,000 untouched rows
-      </text>
     </svg>
   );
 }
