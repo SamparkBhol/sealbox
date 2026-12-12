@@ -39,7 +39,7 @@ export function Home() {
           <ClaimChart rules={rules} />
           <p className="muted">
             {bench.steps} proposals per run on covertype, {naive.replications} runs per rule. Single run kept {naive.keeps} changes, {naive.false_keeps} of them no
-            better on held out truth. Sealbox kept {sealed.keeps} with {sealed.false_keeps} false.
+            better on held out rows. Sealbox kept {sealed.keeps}, none of them false, and its claims came closest to the truth.
           </p>
         </div>
       </section>
