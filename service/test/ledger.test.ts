@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Shuffle } from "../src/lib/shuffle";
 import { GENESIS, linkHash, verifyChain, type LedgerEntry } from "../src/ledger/chain";
 import { rawToDer } from "../src/ledger/rekor";
 import { concat, sha256, toHex } from "../src/lib/hash";
@@ -63,5 +64,25 @@ describe("signature encoding", () => {
     expect(der[2]).toBe(0x02);
     expect(der[3]).toBe(33);
     expect(der.length).toBe(2 + 2 + 33 + 2 + 32);
+  });
+});
+
+describe("shuffle", () => {
+  it("visits every example exactly once", async () => {
+    for (const size of [1, 5, 300, 2049]) {
+      const s = Shuffle.fromHex("ab".repeat(32), size);
+      const seen = new Set<number>();
+      for (let k = 0; k < size; k++) seen.add(await s.at(k));
+      expect(seen.size).toBe(size);
+      expect(Math.max(...seen)).toBe(size - 1);
+    }
+  }, 30000);
+
+  it("depends on the key", async () => {
+    const a = Shuffle.fromHex("01".repeat(32), 1000);
+    const b = Shuffle.fromHex("02".repeat(32), 1000);
+    const xs = await Promise.all([...Array(20).keys()].map((k) => a.at(k)));
+    const ys = await Promise.all([...Array(20).keys()].map((k) => b.at(k)));
+    expect(xs).not.toEqual(ys);
   });
 });

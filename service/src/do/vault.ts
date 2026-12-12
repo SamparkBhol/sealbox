@@ -2,7 +2,8 @@ import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../env";
 import { anchorMessage, GENESIS, linkHash, type LedgerEntry } from "../ledger/chain";
 import { anchor, importAnchorKey } from "../ledger/rekor";
-import type { Json } from "../lib/hash";
+import { randomToken, type Json } from "../lib/hash";
+import { Shuffle } from "../lib/shuffle";
 import { verifyProof, type ProofStep } from "../lib/merkle";
 import { Fault } from "../http/fault";
 import {
@@ -86,8 +87,7 @@ export interface SeedResult {
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
-  `CREATE TABLE IF NOT EXISTS examples (id INTEGER PRIMARY KEY, label TEXT NOT NULL, spent_by INTEGER)`,
-  `CREATE INDEX IF NOT EXISTS examples_unspent ON examples (spent_by)`,
+  `CREATE TABLE IF NOT EXISTS examples (id INTEGER PRIMARY KEY, label TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS candidates (idx INTEGER PRIMARY KEY, name TEXT NOT NULL, parent INTEGER, commitment TEXT NOT NULL, claim REAL, status TEXT NOT NULL, state TEXT NOT NULL, threshold REAL, created_at TEXT NOT NULL, decided_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS pending (candidate INTEGER PRIMARY KEY, items TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS ledger (seq INTEGER PRIMARY KEY, kind TEXT NOT NULL, at TEXT NOT NULL, body TEXT NOT NULL, prev TEXT NOT NULL, hash TEXT NOT NULL)`,
@@ -144,7 +144,7 @@ export class Vault extends DurableObject<Env> {
     if (pendingDigest && pendingDigest !== digest) throw new Fault(409, "digest_mismatch", "Every upload chunk must carry the same dataset digest.");
     this.setMeta("pending_digest", digest);
     for (const row of labels) {
-      this.sql.exec(`INSERT INTO examples (id, label, spent_by) VALUES (?, ?, NULL) ON CONFLICT(id) DO NOTHING`, row.id, row.label);
+      this.sql.exec(`INSERT INTO examples (id, label) VALUES (?, ?) ON CONFLICT(id) DO NOTHING`, row.id, row.label);
     }
     const total = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM examples`).one().n;
     return { sealed: labels.length, total };
@@ -159,6 +159,7 @@ export class Vault extends DurableObject<Env> {
     if (max !== total - 1) throw new Fault(422, "ids_not_dense", "Example ids must run from 0 without gaps.");
     this.setMeta("pool_size", total);
     this.setMeta("pool_spent", 0);
+    this.setMeta("shuffle_key", randomToken(32));
     this.setMeta("sealed_digest", digest);
     await this.append("labels.sealed", { examples: total, digest });
     return { total };
@@ -228,6 +229,10 @@ export class Vault extends DurableObject<Env> {
   }
 
   async draw(index: number): Promise<{ index: number; ids?: number[]; seeds?: number[] }> {
+    return this.ctx.blockConcurrencyWhile(() => this.drawLocked(index));
+  }
+
+  private async drawLocked(index: number): Promise<{ index: number; ids?: number[]; seeds?: number[] }> {
     const cfg = this.config();
     const row = this.row(index);
     if (row.status !== "open") throw new Fault(409, "decided", `Candidate ${index} is ${row.status} already.`);
@@ -244,26 +249,13 @@ export class Vault extends DurableObject<Env> {
       const total = this.meta<number>("pool_size") ?? 0;
       const spent = this.meta<number>("pool_spent") ?? 0;
       if (total - spent < size) throw new Fault(409, "pool_exhausted", "The sealed pool has no fresh labels left.");
-      const picked = new Set<number>();
-      let attempts = 0;
-      while (picked.size < size && attempts < size * 64) {
-        attempts++;
-        const id = crypto.getRandomValues(new Uint32Array(1))[0] % total;
-        if (picked.has(id)) continue;
-        const row = this.sql.exec<{ spent_by: number | null }>(`SELECT spent_by FROM examples WHERE id = ?`, id).toArray()[0];
-        if (row && row.spent_by === null) picked.add(id);
-      }
-      if (picked.size < size) {
-        const rest = this.sql
-          .exec<{ id: number }>(`SELECT id FROM examples WHERE spent_by IS NULL LIMIT ?`, size * 4)
-          .toArray()
-          .map((r) => r.id)
-          .filter((id) => !picked.has(id));
-        while (picked.size < size && rest.length) picked.add(rest.splice(crypto.getRandomValues(new Uint32Array(1))[0] % rest.length, 1)[0]);
-      }
-      this.setMeta("pool_spent", spent + picked.size);
-      items = [...picked].sort((a, b) => a - b);
-      for (const id of items) this.sql.exec(`UPDATE examples SET spent_by = ? WHERE id = ?`, index, id);
+      const key = this.meta<string>("shuffle_key");
+      if (!key) throw new Fault(409, "not_sealed", "Close the seal before drawing labels.");
+      const shuffle = Shuffle.fromHex(key, total);
+      items = [];
+      for (let k = spent; k < spent + size; k++) items.push(await shuffle.at(k));
+      items.sort((a, b) => a - b);
+      this.setMeta("pool_spent", spent + size);
     } else {
       items = [...crypto.getRandomValues(new Uint32Array(size))].map((v) => v & 0x7fffffff);
     }
